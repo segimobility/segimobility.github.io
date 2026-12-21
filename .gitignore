@@ -1,0 +1,4 @@
+seed_*.json
+*.zip
+.DS_Store
+Thumbs.db

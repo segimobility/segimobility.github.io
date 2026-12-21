@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>재고/자산관리 통합</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<!-- 로그인 · 회원가입 · 비밀번호 변경 -->
+<div id="auth" class="auth hide">
+  <div class="auth-card">
+    <div class="auth-brand"><b id="aTitle">재고/자산관리 통합</b><span>재고 자산 · SWING 개통 · 에이렌탈 청구</span></div>
+    <div id="authBody"></div>
+  </div>
+  <div class="auth-foot" id="authFoot"></div>
+</div>
+
+<!-- 본 화면 -->
+<div id="app" class="app hide">
+  <aside class="side">
+    <div class="brand"><b id="bTitle">재고/자산관리 통합</b><span id="bSub"></span></div>
+    <div class="side-scroll" id="sideNav"></div>
+    <div class="side-foot">
+      <div class="me" id="meBox"></div>
+      <div class="sync" id="syncBox"></div>
+    </div>
+  </aside>
+  <div class="pane" id="pane">
+    <main class="main" id="main"></main>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<script src="config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
