@@ -160,6 +160,19 @@ table.grid{border-collapse:separate;border-spacing:0;width:max-content;min-width
 .log .k{font-weight:600;white-space:nowrap}
 .hide{display:none!important}
 </style>
+<script>
+/* 검색·입력칸 앞뒤 빈칸 자동 제거 (엑셀에서 복사할 때 붙는 탭·공백·줄바꿈 포함) */
+(function(){
+ var L=/^[\s\u00A0\u200B-\u200D\uFEFF]+/, T=/[\s\u00A0\u200B-\u200D\uFEFF]+$/;
+ function ok(el){ return el&&el.tagName==='INPUT'&&/^(text|search|email|tel|url)$/.test(el.type||'text')&&!el.readOnly&&!el.disabled; }
+ document.addEventListener('input',function(e){ var el=e.target; if(!ok(el)) return; var v=el.value; if(!L.test(v)) return;
+   var p=el.selectionStart, nv=v.replace(L,''), d=v.length-nv.length; el.value=nv; try{ el.setSelectionRange(Math.max(0,p-d),Math.max(0,p-d)); }catch(_){} },true);
+ document.addEventListener('paste',function(e){ var el=e.target; if(!ok(el)) return; var cd=e.clipboardData||window.clipboardData; if(!cd) return; var t=cd.getData('text'); if(t==null) return;
+   var c=t.replace(L,'').replace(T,'').replace(/[\r\n\t]+/g,' '); if(c===t) return; e.preventDefault();
+   var s=el.selectionStart, en=el.selectionEnd; if(s==null){ el.value=c; } else { el.setRangeText(c,s,en,'end'); } el.dispatchEvent(new Event('input',{bubbles:true})); },true);
+ document.addEventListener('change',function(e){ var el=e.target; if(!ok(el)) return; var v=el.value, nv=v.replace(L,'').replace(T,''); if(nv!==v) el.value=nv; },true);
+})();
+</script>
 </head>
 <body>
 <div class="app">
