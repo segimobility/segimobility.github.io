@@ -30,6 +30,7 @@ let CAT_CLOSED = ls.get('int-cat-closed', {});
 let SW_NAV = ls.get('int-sw-nav', null);   // 마지막으로 받은 SWING 섹션 목록 (메뉴 표시용)
 const D = {};       // 모듈별 데이터 { rev, state, by, at, dirty, saving, again, t, loaded }
 const FR = {};      // 모듈별 iframe { el, ready }
+const PEER_LOADING = {};
 let BILL_GUIDE = false;
 
 /* ============================== 서버 통신 ============================== */
@@ -188,7 +189,7 @@ function renderNav() {
   const cat = (k, name, ic, color, body) => `<div class="cat ${CAT_CLOSED[k] ? 'closed' : ''} ${cur === k ? 'cur' : ''}" data-cat="${k}"><span class="ic" style="background:${color}">${ic}</span>${esc(name)}<span class="car">▼</span></div><div class="cat-body ${CAT_CLOSED[k] ? 'closed' : ''}">${body}</div>`;
   // SWING 메뉴 (섹션 목록은 SWING 화면에서 받아 옴)
   const sw = V.sw || {}; const onSw = !V.page && V.mod === 'swing';
-  let swBody = `<ul class="nav"><li data-sw="dash" class="${onSw && sw.view === 'dash' ? 'on' : ''}">📊 대시보드</li></ul>`;
+  let swBody = `<ul class="nav"><li data-sw="dash" class="${onSw && sw.view === 'dash' ? 'on' : ''}">📊 대시보드</li><li data-sw="search" class="${onSw && sw.view === 'search' ? 'on' : ''}">🔍 단말개통 통합검색</li></ul>`;
   swBody += `<div class="nav-sub">단말<button id="swGrpEdit">+ 추가/수정</button></div><ul class="nav">`;
   if (SW_NAV && SW_NAV.groups) swBody += SW_NAV.groups.map(g => `<li data-swg="${esc(g.id)}" class="${onSw && sw.view === 'group' && sw.gid === g.id ? 'on' : ''}">${esc(g.name)}${g.view ? ' <span class="tag">VIEW</span>' : ''}<span class="cnt">${(g.count || 0).toLocaleString()}</span></li>`).join('');
   else swBody += `<li class="wait" data-sw="group">섹션 목록 불러오기…</li>`;
@@ -207,7 +208,7 @@ function renderNav() {
     if (mod === 'bill') { if (m === 'guide') BILL_GUIDE = true; else V.bt = m; }
     openMod(mod);
   });
-  $$('#sideNav li[data-sw]').forEach(li => li.onclick = () => { if (li.dataset.sw === 'dash') V.sw = { view: 'dash', gid: V.sw.gid, set: null }; openMod('swing'); });
+  $$('#sideNav li[data-sw]').forEach(li => li.onclick = () => { const w = li.dataset.sw; if (w === 'dash' || w === 'search') V.sw = { view: w, gid: V.sw.gid, set: null }; openMod('swing'); });
   $$('#sideNav li[data-swg]').forEach(li => li.onclick = () => { V.sw = { view: 'group', gid: li.dataset.swg, set: null }; openMod('swing'); });
   $$('#sideNav li[data-sws]').forEach(li => li.onclick = () => { V.sw = { view: 'set', gid: V.sw.gid, set: li.dataset.sws }; openMod('swing'); });
   const ge = $('#swGrpEdit'); if (ge) ge.onclick = ev => { ev.stopPropagation(); openMod('swing', () => callFrame('swing', w => w.__swCmd && w.__swCmd('grpEdit'))); };
@@ -248,7 +249,9 @@ async function loadData(mod) {
   let st = null; if (text) { try { st = JSON.parse(text); } catch (e) { st = null; } }
   if (st && !Object.keys(st).length) st = null;
   D[mod] = Object.assign(D[mod] || {}, { rev: r.rev, by: r.by, at: r.at, state: st, loaded: true, dirty: false, err: '' });
+  notifyPeers(mod);
 }
+function notifyPeers(mod) { Object.keys(FR).forEach(k => { if (k !== mod) callFrame(k, w => w.__peerChanged && w.__peerChanged(mod)); }); }
 function makeFrame(mod, after) {
   const el = document.createElement('iframe'); el.className = 'frm'; el.title = MODS[mod].name;
   el.setAttribute('allow', 'camera; clipboard-read; clipboard-write');
@@ -270,6 +273,7 @@ function frameBusy(mod) { let b = false; callFrame(mod, w => { b = !!((w.__astBu
 function changed(mod, st) {
   const d = D[mod]; if (!d) return;
   d.state = JSON.parse(JSON.stringify(st)); d.dirty = true; d.err = '';
+  notifyPeers(mod);
   clearTimeout(d.t); d.t = setTimeout(() => flush(mod), 800); renderSync();
 }
 async function flush(mod, force) {
@@ -298,6 +302,12 @@ window.addEventListener('beforeunload', e => { if (anyUnsaved()) { Object.keys(D
 
 window.__AST_HOST = {
   get state() { return D.asset && D.asset.state; }, get tab() { return V.at || 'dash'; },
+  peer(mod) {   // 다른 서비스 데이터 (읽기 전용). 아직 안 받았으면 받아 온 뒤 __peerChanged로 알림
+    const d = D[mod]; if (d && d.loaded) return d.state;
+    if (!PEER_LOADING[mod]) { PEER_LOADING[mod] = loadData(mod).catch(() => {}).finally(() => { PEER_LOADING[mod] = null; }); }
+    return null;
+  },
+  gotoSwing(q) { V.sw = { view: 'search', gid: V.sw.gid, set: null, q: q }; openMod('swing'); },
   changed(st) { changed('asset', st); },
   tabShown(p) { if (V.at !== p) { V.at = p; saveView(); if (V.mod === 'asset' && !V.page) renderNav(); } },
 };
