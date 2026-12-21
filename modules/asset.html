@@ -1681,6 +1681,11 @@ $("#csvIn").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return
 window.addEventListener("hashchange",()=>go(location.hash.slice(1)));
 
 load();LINK.init();go(HOST?(HOST.tab||"dash"):(location.hash.slice(1)||"dash"));if(HOST&&HOST_NEW)hostPush();
+/* 에이렌탈 출고단말 업로드 → 재고 출고 (불출일자·고객사·차량번호 기준, 장착요청 출고) */
+window.__astOut=items=>{const groups={},miss=[];(items||[]).forEach(it=>{const raw=String(it.sn||"").trim();if(!raw)return;const a=aOf(raw);if(!a){miss.push([raw,"재고에 없는 S/N"]);return}
+  const d=/^\d{4}-\d{2}-\d{2}$/.test(it.date||"")?it.date:TODAY;const k=d+"\u0001"+(it.cust||"")+"\u0001"+(it.car||"");(groups[k]=groups[k]||{date:d,cust:it.cust||"",car:it.car||"",sns:[]}).sns.push(a.sn)});
+ const ok=[],skip=miss.slice();Object.values(groups).forEach(g=>{const r=runAction("out",g.sns,{date:g.date,cust:g.cust,car:g.car,memo:"에이렌탈 출고단말 업로드"});ok.push(...r.ok);skip.push(...r.skip.map(([sn,why])=>[sn,/출고 가능 단말 아님/.test(why)?"이미 출고 · 출고 불가 상태 ("+why.replace(/^출고 가능 단말 아님 \(|\)$/g,"")+")":why]))});
+ if(ok.length){try{render()}catch(e){}}return {ok,skip}};
 window.__peerChanged=m=>{if(m==="swing"&&CUR==="comm"){const f=document.activeElement&&document.activeElement.id==="c-q";render();if(f){const q=$("#c-q");if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}}};
 window.__astGo=p=>{if(p!==CUR)go(p)};window.__astBusy=()=>!!hostT||$("#modal").classList.contains("on")||$("#drawer").classList.contains("on")||(typeof LS!=="undefined"&&!!LS.open);
 if(HOST)addEventListener("pagehide",()=>{if(hostT)hostPush()});SRV.say();SRV.init();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&SRV.t){clearTimeout(SRV.t);SRV.t=0;SRV.flush()}});

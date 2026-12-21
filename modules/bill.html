@@ -853,7 +853,20 @@ function drawShipPrev(){
     log('출고',p.file,'신규 '+p.news.length+' · 갱신 '+p.upd.length+' · 변경없음 '+p.same.length+' · 오류 '+(p.err.length+p.dup.length),undo);
     toast('출고단말 반영: 신규 '+p.news.length+'건, 갱신 '+p.upd.length+'건','ok');
     shipPrev=null; markDirty(); renderMain();
+    if(HOST&&HOST.assetOut){
+      var items=p.news.concat(p.upd).map(function(o){return {sn:o.sn,cust:o.cust,car:o.carNo,date:o.issue};}), file=p.file;
+      HOST.assetOut(items).then(function(r){ showAssetOut(r,items.length,file); }).catch(function(e){ toast('재고 자산관리 출고 연동 실패: '+(e&&e.message||e)+' — 재고 자산관리에서 직접 출고하세요.','err'); });
+    }
   };
+}
+/* 재고 자산관리 출고 결과 */
+function showAssetOut(r,total,file){
+  var g={}; r.skip.forEach(function(x){ (g[x[1]]=g[x[1]]||[]).push(x[0]); });
+  log('재고출고',file,'재고 자산관리 출고 '+r.ok.length+'건 · 제외 '+r.skip.length+'건'); markDirty();
+  modal('<h3>재고 자산관리 출고 연동</h3><p>업로드 반영 '+total+'건 중 <b>'+r.ok.length+'건</b>을 재고 자산관리에서 <b>출고(장착요청)</b> 처리했습니다.'+(r.skip.length?' <b>'+r.skip.length+'건</b>은 제외했습니다.':'')+'</p>'+
+   '<p class="muted small">출고일 = 불출일자 · 출고처 = 고객사 · 차량번호 반영 → 재고 자산관리의 자산/재고 현황 · 운영재고 · 기간별 입출고에 바로 반영됩니다.</p>'+
+   Object.keys(g).map(function(k){ return '<div class="mb"><b>'+esc(k)+'</b> '+g[k].length+'건<div class="muted small" style="max-height:120px;overflow:auto;word-break:break-all">'+g[k].map(esc).join(', ')+'</div></div>'; }).join('')+
+   '<div class="row gap" style="justify-content:flex-end"><button class="btn primary" data-close>확인</button></div>');
 }
 
 /* ---------- 탭: 청구단말 업로드 ---------- */

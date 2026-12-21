@@ -328,7 +328,18 @@ window.__BILL_HOST = {
   changed(st) { changed('bill', st); },
   tabShown(t) { if (V.bt !== t) { V.bt = t; saveView(); if (V.mod === 'bill' && !V.page) renderNav(); } },
   takeGuide() { const g = BILL_GUIDE; BILL_GUIDE = false; return g; },
+  assetOut(items) { return assetOut(items); },
 };
+/* 에이렌탈 출고단말 업로드 → 재고 자산관리 출고 (재고 화면이 안 열려 있어도 뒤에서 열어 처리) */
+async function assetOut(items) {
+  if (!D.asset || !D.asset.loaded) await loadData('asset');
+  if (!FR.asset) { makeFrame('asset'); FR.asset.el.classList.toggle('hide', !(V.mod === 'asset' && !V.page)); }
+  let w = null;
+  for (let i = 0; i < 150; i++) { try { w = FR.asset.el.contentWindow; if (w && w.__astOut) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  if (!w || !w.__astOut) throw new Error('재고 자산관리 화면을 열 수 없습니다.');
+  const r = w.__astOut(items);
+  return { ok: Array.from(r.ok), skip: Array.from(r.skip, x => [x[0], x[1]]) };
+}
 window.__SW_HOST = {
   get state() { return D.swing && D.swing.state; }, get view() { return V.sw || { view: 'dash' }; },
   get user() { return ME ? ME.name + ' (' + ME.id + ')' : ''; },
