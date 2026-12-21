@@ -57,15 +57,18 @@ html.host .app{grid-template-columns:minmax(0,1fr)}html.host .side{display:none}
 .kpi.k-ok .v{color:var(--ok)} .kpi.k-no .v{color:var(--warn)} .kpi.k-req .v{color:var(--pri)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .toolbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-/* 검색 헤더 공통 배치: 왼쪽 = 조건(줄바꿈 가능), 오른쪽 끝 = [검색] 고정, 아래 줄 = 조회 건수·도구 */
-.sbar{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
-.sbar .sconds{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sbar .sconds .inp.search{width:260px}
-.sbar .sconds > select.inp{min-width:130px}
-.sbar .sgo{flex:none;width:120px;display:flex;flex-direction:column;align-items:stretch;gap:4px}
+/* 검색 헤더 공통 UI (세 서비스 동일): 항목명 위 + 입력칸 아래, 1줄 = 검색·기간, 2줄 = 선택 조건, 오른쪽 위 끝 = [검색] */
+.sbar{display:flex;align-items:flex-start;gap:16px;padding:14px 16px;border-bottom:1px solid var(--line);background:#fbfcfd}
+.sbar .srows{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.sbar .srow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.sbar .sf{display:flex;flex-direction:column;gap:4px}
+.sbar .sf>label{font-size:11.5px;color:var(--ink3);font-weight:600;white-space:nowrap}
+.sbar .sf .inp.search{width:300px}
+.sbar .sf>select.inp{min-width:140px}
+.sbar .sgo{flex:none;width:120px;display:flex;flex-direction:column;gap:4px;margin-top:19px}
 .sbar .sgo .btn{height:34px;justify-content:center;font-weight:700}
 .sbar .shint{font-size:11px;color:var(--ink3);text-align:right;min-height:14px;line-height:1.3}
-.toolbar.sres{padding:8px 14px;min-height:44px}
+.toolbar.sres{padding:8px 16px;min-height:44px}
 
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .seg button{border:0;background:#fff;padding:6px 12px;cursor:pointer;border-right:1px solid var(--line)}
@@ -391,11 +394,11 @@ function applyFilters(rs,o){
 }
 function dv(o,k){ return o._d&&o._d[k]!=null?o._d[k]:o[k]; }
 function searchBox(o,pfx,ph){ // 검색어 + 기간 + [검색] 버튼 (입력만으로는 검색하지 않음)
-  return `<input class="inp search" id="${pfx}Q" placeholder="${ph}" value="${esc(dv(o,'q'))}">
-        <span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${dv(o,'from')||dv(o,'to')?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff" title="기본: 오늘 기준 최근 7일 · 검색어가 있으면 기간을 적용하지 않습니다">
+  return `<div class="sf"><label>검색</label><input class="inp search" id="${pfx}Q" placeholder="${ph}" value="${esc(dv(o,'q'))}"></div>
+        <div class="sf"><label>기간 <span class="dim" style="font-weight:400">(검색어 입력 시 미적용)</span></label><span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${dv(o,'from')||dv(o,'to')?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff" title="기본: 오늘 기준 최근 7일 · 검색어가 있으면 기간을 적용하지 않습니다">
           <select class="inp" id="${pfx}Df" style="border:0;padding:4px 2px">${['개통일자','등록일시','수정일시','장착일','접수일'].map(x=>`<option ${dv(o,'df')===x?'selected':''}>${x}</option>`).join('')}</select>
           <input type="date" class="inp" id="${pfx}From" value="${dv(o,'from')}" style="border:0;padding:4px 2px"> ~ <input type="date" class="inp" id="${pfx}To" value="${dv(o,'to')}" style="border:0;padding:4px 2px">
-          <button class="btn sm" id="${pfx}Wk" title="오늘 기준 최근 7일">7일</button>${dv(o,'from')||dv(o,'to')?`<button class="btn sm" id="${pfx}Dclr" title="기간 해제 (전체 기간)">✕</button>`:''}</span>
+          <button class="btn sm" id="${pfx}Wk" title="오늘 기준 최근 7일">7일</button>${dv(o,'from')||dv(o,'to')?`<button class="btn sm" id="${pfx}Dclr" title="기간 해제 (전체 기간)">✕</button>`:''}</span></div>
 `;
 }
 function searchGo(o,pfx){ // 조건 줄 오른쪽 끝 [검색] 버튼 + 안내
@@ -451,18 +454,15 @@ function renderGroupInner(){
       <div class="kpi k-req ${UI.filter==='req'?'on':''}" data-f="req"><div class="l">개통신청 중 (양식 생성 후 미완료)</div><div class="v">${nReq.toLocaleString()}<small>대</small></div></div>
     </div>
     <div class="card">
-      <div class="sbar"><div class="sconds">
-        <div class="seg" id="seg">
-          <button data-f="all" class="${UI.filter==='all'?'on':''}">전체</button>
-          <button data-f="open" class="${UI.filter==='open'?'on':''}">개통</button>
-          <button data-f="closed" class="${UI.filter==='closed'?'on':''}">미개통</button>
-          <button data-f="req" class="${UI.filter==='req'?'on':''}">개통신청 중</button>
+      <div class="sbar"><div class="srows">
+        <div class="srow">${searchBox(UI,'g','Serial / SWING DB / ICCID / 서비스번호 / 고객사 검색')}</div>
+        <div class="srow">
+          <div class="sf"><label>개통여부</label><div class="seg" id="seg">${[['all','전체'],['open','개통'],['closed','미개통'],['req','개통신청 중']].map(([k,t])=>`<button data-f="${k}" class="${UI.filter===k?'on':''}">${t}</button>`).join('')}</div></div>
+          <div class="sf"><label>단말기명</label><select class="inp" id="fDev"><option value="">전체</option>${devsInGroup.map(p=>`<option ${UI.dev===p?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="sf"><label>용도</label><select class="inp" id="fPur"><option value="">전체</option>${pursInGroup.map(p=>`<option ${UI.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="sf"><label>요금제</label><select class="inp" id="fPlan"><option value="">전체</option>${plansInGroup.map(p=>`<option ${UI.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
         </div>
-        ${searchBox(UI,'g','Serial / SWING DB / ICCID / 서비스번호 / 고객사 검색')}
-        <select class="inp" id="fDev"><option value="">단말기명 전체</option>${devsInGroup.map(p=>`<option ${UI.dev===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-        <select class="inp" id="fPur"><option value="">용도 전체</option>${pursInGroup.map(p=>`<option ${UI.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-        <select class="inp" id="fPlan"><option value="">요금제 전체</option>${plansInGroup.map(p=>`<option ${UI.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-        </div><div class="sgo">${searchGo(UI,'g')}</div>
+      </div><div class="sgo">${searchGo(UI,'g')}</div>
       </div>
       <div class="toolbar sres">
         <span>조회 <b>${rs.length.toLocaleString()}</b>건</span>
@@ -544,14 +544,16 @@ function renderSearch(){
       <div class="kpi k-req ${o.filter==='req'?'on':''}" data-f="req"><div class="l">개통신청 중 (양식 생성 후 미완료)</div><div class="v">${nReq.toLocaleString()}<small>대</small></div></div>
     </div>
     <div class="card">
-      <div class="sbar"><div class="sconds">
-        <div class="seg" id="sSeg">${[['all','전체'],['open','개통'],['closed','미개통'],['req','개통신청 중']].map(([k,t])=>`<button data-f="${k}" class="${o.filter===k?'on':''}">${t}</button>`).join('')}</div>
-        ${searchBox(o,'s','Serial / SWING DB / ICCID / 서비스번호 / 차량번호 / 고객사 검색')}
-        <select class="inp" id="sMenu"><option value="">메뉴 전체</option>${S.groups.map(g=>`<option value="${esc(g.id)}" ${o.menu===g.id?'selected':''}>${esc(g.name)} (${(mcnt[g.id]||0).toLocaleString()})</option>`).join('')}</select>
-        <select class="inp" id="sDev"><option value="">단말기명 전체</option>${devs.map(p=>`<option ${o.dev===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-        <select class="inp" id="sPur"><option value="">용도 전체</option>${purs.map(p=>`<option ${o.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-        <select class="inp" id="sPlan"><option value="">요금제 전체</option>${plans.map(p=>`<option ${o.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-        </div><div class="sgo">${searchGo(o,'s')}</div>
+      <div class="sbar"><div class="srows">
+        <div class="srow">${searchBox(o,'s','Serial / SWING DB / ICCID / 서비스번호 / 차량번호 / 고객사 검색')}</div>
+        <div class="srow">
+          <div class="sf"><label>개통여부</label><div class="seg" id="sSeg">${[['all','전체'],['open','개통'],['closed','미개통'],['req','개통신청 중']].map(([k,t])=>`<button data-f="${k}" class="${o.filter===k?'on':''}">${t}</button>`).join('')}</div></div>
+          <div class="sf"><label>메뉴</label><select class="inp" id="sMenu"><option value="">전체</option>${S.groups.map(g=>`<option value="${esc(g.id)}" ${o.menu===g.id?'selected':''}>${esc(g.name)} (${(mcnt[g.id]||0).toLocaleString()})</option>`).join('')}</select></div>
+          <div class="sf"><label>단말기명</label><select class="inp" id="sDev"><option value="">전체</option>${devs.map(p=>`<option ${o.dev===p?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="sf"><label>용도</label><select class="inp" id="sPur"><option value="">전체</option>${purs.map(p=>`<option ${o.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
+          <div class="sf"><label>요금제</label><select class="inp" id="sPlan"><option value="">전체</option>${plans.map(p=>`<option ${o.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
+        </div>
+      </div><div class="sgo">${searchGo(o,'s')}</div>
       </div>
       <div class="toolbar sres"><span>조회 <b>${rs.length.toLocaleString()}</b>건</span></div>
       <div class="tbl-wrap">${pageRows.length?`<table class="grid srch"><thead><tr><th>No</th><th>메뉴</th>${LIST_COLS.map(f=>`<th class="sortable${o.sort.f===f&&o.sort.dir?' sorted':''}" data-sort="${esc(f)}" title="클릭: 오름차순 → 내림차순 → 정렬 해제">${f}<span class="si">${o.sort.f===f&&o.sort.dir===1?'▲':o.sort.f===f&&o.sort.dir===-1?'▼':'↕'}</span></th>`).join('')}</tr></thead><tbody>

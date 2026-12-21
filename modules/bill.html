@@ -66,10 +66,14 @@ input[readonly]{background:var(--line2);color:var(--mute)}
 .empty{text-align:center;color:var(--mute);padding:28px!important;white-space:normal!important}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 /* 검색 헤더 공통 배치: 왼쪽 = 조건(줄바꿈), 오른쪽 위 끝 = [검색] 고정, 아래 줄 = 조회 건수·도구 */
-.sbar{display:flex;align-items:flex-start;gap:12px;margin-bottom:6px}
-.sbar .sconds{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sbar .sconds #fQ{width:260px;flex:none;min-width:0}
-.sbar .sgo{flex:none;width:120px;display:flex;flex-direction:column;gap:4px}
+.sbar{display:flex;align-items:flex-start;gap:16px;margin-bottom:6px;padding:12px 14px;background:#fbfcfd;border:1px solid #e3e7ee;border-radius:10px}
+.sbar .srows{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.sbar .srow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.sbar .sf{display:flex;flex-direction:column;gap:4px}
+.sbar .sf>label{font-size:11.5px;color:#5b6577;font-weight:600;white-space:nowrap}
+.sbar #fQ{width:300px;flex:none;min-width:0}
+.sbar .sf>select{min-width:140px}
+.sbar .sgo{flex:none;width:120px;display:flex;flex-direction:column;gap:4px;margin-top:19px}
 .sbar .sgo .btn{height:34px;justify-content:center;font-weight:700}
 .sbar .shint{font-size:11px;color:#8a93a5;text-align:right;min-height:14px}
 .sres{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid #e3e7ee;margin-bottom:8px;font-size:13px}
@@ -622,16 +626,17 @@ function renderList(m){
    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>청구 기준일</th>'+S.settings.parties.map(function(p){return '<th class="num">'+esc(partyLabel(p))+'</th>';}).join('')+'<th class="num">합계</th><th></th></tr></thead><tbody>'+sumRows+'</tbody></table></div></section>'+
   '<section class="card"><div class="card-h"><h2>단말 목록 <span class="muted">'+list.length+'건</span></h2>'+
    '<div class="row gap"><button class="btn sm" id="carBulk">차량번호 일괄 수정</button><button class="btn sm" id="expList">목록 엑셀 다운로드</button></div></div>'+
-   '<div class="sbar"><div class="sconds">'+
-    '<input id="fQ" placeholder="단말기명·Serial·차량번호·차대번호 검색" value="'+esc(view.qd!=null?view.qd:view.q)+'">'+
-    sel('fParty',[['','청구처 전체']].concat(S.settings.parties.map(function(p){return [p.id,partyLabel(p)];})).concat(unassigned?[['__none','미지정']]:[]),view.party)+
-    sel('fBill',[['','청구상태 전체'],['y','청구 등록'],['n','미청구']].concat(view.bill==='nofw'?[['nofw','FW 미등록 청구건']]:[]),view.bill)+
-    sel('fMonths',[['','계약기간 전체']].concat(monthsOpts.map(function(v){return [v,monthsLabel(+v)];})),view.months)+
-    sel('fDate',[['','청구일 전체']].concat(dates.map(function(v){return [v,v];})),view.date)+
-    sel('fType',[['','타입 전체']].concat(types.map(function(v){return [v,v];})),view.type)+
-    '<span class="sortbox">'+sel('fSortKey',[['','정렬: 기본(순번)']].concat(LIST_COLS.map(function(c){return [c[0],'정렬: '+c[1]];})),view.sortKey)+
-     sel('fSortDir',[['1','오름차순 ▲'],['-1','내림차순 ▼']],String(view.sortDir))+'</span>'+
-   '</div><div class="sgo"><button class="btn primary" id="fGo">🔍 검색</button><div class="shint">'+(view.qd!=null&&view.qd!==view.q?'<span style="color:#c2680c">조건 변경됨 — [검색]을 누르세요</span>':'')+'</div></div></div>'+
+   '<div class="sbar"><div class="srows"><div class="srow">'+
+    '<div class="sf"><label>검색</label><input id="fQ" placeholder="단말기명·Serial·차량번호·차대번호 검색" value="'+esc(view.qd!=null?view.qd:view.q)+'"></div>'+
+   '</div><div class="srow">'+
+    '<div class="sf"><label>청구처</label>'+sel('fParty',[['','전체']].concat(S.settings.parties.map(function(p){return [p.id,partyLabel(p)];})).concat(unassigned?[['__none','미지정']]:[]),view.party)+'</div>'+
+    '<div class="sf"><label>청구상태</label>'+sel('fBill',[['','전체'],['y','청구 등록'],['n','미청구']].concat(view.bill==='nofw'?[['nofw','FW 미등록 청구건']]:[]),view.bill)+'</div>'+
+    '<div class="sf"><label>계약기간</label>'+sel('fMonths',[['','전체']].concat(monthsOpts.map(function(v){return [v,monthsLabel(+v)];})),view.months)+'</div>'+
+    '<div class="sf"><label>청구일</label>'+sel('fDate',[['','전체']].concat(dates.map(function(v){return [v,v];})),view.date)+'</div>'+
+    '<div class="sf"><label>타입</label>'+sel('fType',[['','전체']].concat(types.map(function(v){return [v,v];})),view.type)+'</div>'+
+    '<div class="sf"><label>정렬</label><span class="sortbox">'+sel('fSortKey',[['','기본(순번)']].concat(LIST_COLS.map(function(c){return [c[0],c[1]];})),view.sortKey)+
+     sel('fSortDir',[['1','오름차순 ▲'],['-1','내림차순 ▼']],String(view.sortDir))+'</span></div>'+
+   '</div></div><div class="sgo"><button class="btn primary" id="fGo">🔍 검색</button><div class="shint">'+(view.qd!=null&&view.qd!==view.q?'<span style="color:#c2680c">조건 변경됨 — [검색]을 누르세요</span>':'')+'</div></div></div>'+
    '<div class="sres"><span>조회 <b>'+list.length+'</b>건</span><span class="grow"></span><button class="btn sm ghost" id="fReset">초기화</button></div>'+
    '<div class="bulk '+(selCount?'show':'')+'"><b>'+selCount+'건 선택</b> <input type="date" id="bulkDate" value="'+defaultBillDate()+'"> <button class="btn sm primary" id="bulkSet">청구일 지정</button> <button class="btn sm" id="bulkClear">청구 해제</button> <span class="grow"></span><button class="btn sm danger" id="bulkDel">선택 단말 삭제</button> <button class="btn sm ghost" id="bulkNone">선택 해제</button></div>'+
    '<div class="tbl-wrap"><table class="tbl list"><thead><tr><th><input type="checkbox" id="chkAll"></th>'+sortHead()+'<th></th></tr></thead><tbody>'+
