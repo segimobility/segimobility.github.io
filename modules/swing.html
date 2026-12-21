@@ -355,7 +355,7 @@ function dropZone(el,input,onFile){
 function renderNav(){
   const cnt={}; S.rows.forEach(r=>cnt[r.g]=(cnt[r.g]||0)+1);
   $('#navGroups').innerHTML=S.groups.map(g=>`<li data-g="${esc(g.id)}" class="${UI.view==='group'&&UI.gid===g.id?'on':''}"><span class="nm">${esc(g.name)}</span>${g.view?'<span class="tag-view">VIEW</span>':''}<span class="ct">${(cnt[g.id]||0).toLocaleString()}</span></li>`).join('');
-  $$('#navGroups li').forEach(li=>li.onclick=()=>{UI.view='group';UI.gid=li.dataset.g;UI.page=1;UI.sel.clear();UI.filter='all';UI.q='';UI._d=null;UI.plan='';UI.pur='';UI.fromSearch=false;render();});
+  $$('#navGroups li').forEach(li=>li.onclick=()=>{UI.view='group';UI.gid=li.dataset.g;UI.page=1;UI.sel.clear();UI.filter='all';UI.q='';UI._d=null;UI.plan='';UI.pur='';UI.dev='';UI.fromSearch=false;render();});
   $$('#navSet li').forEach(li=>{li.classList.toggle('on',UI.view==='set'&&UI.set===li.dataset.set);li.onclick=()=>{UI.view='set';UI.set=li.dataset.set;render();};});
   if(SWHOST){ try{ SWHOST.nav({view:UI.view,gid:UI.gid,set:UI.set,groups:S.groups.map(g=>({id:g.id,name:g.name,view:!!g.view,count:cnt[g.id]||0}))}); }catch(e){} }
 }
@@ -371,6 +371,7 @@ function applyFilters(rs,o){
   else if(o.filter==='req') rs=rs.filter(r=>!isOpen(r)&&r.req);
   if(o.plan) rs=rs.filter(r=>(r['요금제']||'(없음)')===o.plan);
   if(o.pur) rs=rs.filter(r=>(r['용도']||'(없음)')===o.pur);
+  if(o.dev) rs=rs.filter(r=>(r['단말기명']||'(없음)')===o.dev);
   if((o.from||o.to)&&!o.q){ const f=o.df; rs=rs.filter(r=>{ const d=dateKey(r[f]); if(!d) return false; return (!o.from||d>=o.from)&&(!o.to||d<=o.to); }); }
   if(o.sort.f&&o.sort.dir){ const f=o.sort.f, d=o.sort.dir, col=new Intl.Collator('ko',{numeric:true,sensitivity:'base'});
     const isD=['개통일자','접수일','장착일'].includes(f); const key=v=>{v=String(v??'').trim(); if(!isD) return v; const m=v.match(/^(\d{2}|\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/); return m?`${m[1].length===2?'20'+m[1]:m[1]}-${pad(m[2])}-${pad(m[3])}`:v;};
@@ -413,7 +414,7 @@ function renderGroupInner(){
   const rs=filtered(); const sz=UI.size||Math.max(rs.length,1); const pages=Math.max(1,Math.ceil(rs.length/sz)); if(UI.page>pages)UI.page=pages;
   const pageRows=rs.slice((UI.page-1)*sz,UI.page*sz);
   const plansInGroup=[...new Set(all.map(r=>r['요금제']||'(없음)'))].sort();
-  const pursInGroup=[...new Set(all.map(r=>r['용도']||'(없음)'))].sort();
+  const pursInGroup=[...new Set(all.map(r=>r['용도']||'(없음)'))].sort(); const devsInGroup=[...new Set(all.map(r=>r['단말기명']||'(없음)'))].sort();
   const v=g.view;
   main.innerHTML=`
   <div class="top">
@@ -445,6 +446,7 @@ function renderGroupInner(){
           <button data-f="req" class="${UI.filter==='req'?'on':''}">개통신청 중</button>
         </div>
         ${searchBox(UI,'g','Serial / SWING DB / ICCID / 서비스번호 / 고객사 검색')}
+        <select class="inp" id="fDev"><option value="">단말기명 전체</option>${devsInGroup.map(p=>`<option ${UI.dev===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <select class="inp" id="fPur"><option value="">용도 전체</option>${pursInGroup.map(p=>`<option ${UI.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <select class="inp" id="fPlan"><option value="">요금제 전체</option>${plansInGroup.map(p=>`<option ${UI.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <span class="sp"></span>
@@ -477,6 +479,7 @@ function renderGroupInner(){
   $$('#seg button').forEach(b=>b.onclick=()=>{UI.filter=b.dataset.f;UI.page=1;renderGroup();});
   bindSearchBox(UI,'g',()=>renderGroup());
   $('#fPlan').onchange=e=>{UI.plan=e.target.value;UI.page=1;renderGroup();};
+  $('#fDev').onchange=e=>{UI.dev=e.target.value;UI.page=1;renderGroup();};
   $('#fPur').onchange=e=>{UI.pur=e.target.value;UI.page=1;renderGroup();};
   $('#size').onchange=e=>{UI.size=+e.target.value;UI.page=1;renderGroup();};
   $$('.pg').forEach(b=>b.onclick=()=>{UI.page=+b.dataset.p;renderGroup();});
@@ -512,7 +515,7 @@ function renderSearch(){
   const nOpen=base.filter(isOpen).length, nReq=base.filter(r=>!isOpen(r)&&r.req).length;
   const rs=applyFilters(base,o); const sz=o.size||Math.max(rs.length,1); const pages=Math.max(1,Math.ceil(rs.length/sz)); if(o.page>pages)o.page=pages;
   const pageRows=rs.slice((o.page-1)*sz,o.page*sz);
-  const plans=[...new Set(base.map(r=>r['요금제']||'(없음)'))].sort(), purs=[...new Set(base.map(r=>r['용도']||'(없음)'))].sort();
+  const plans=[...new Set(base.map(r=>r['요금제']||'(없음)'))].sort(), purs=[...new Set(base.map(r=>r['용도']||'(없음)'))].sort(), devs=[...new Set(base.map(r=>r['단말기명']||'(없음)'))].sort();
   const mcnt={}; S.rows.forEach(r=>mcnt[r.g]=(mcnt[r.g]||0)+1);
   main.innerHTML=`
   <div class="top"><div><h1>🔍 단말개통 통합검색</h1><div class="sub">모든 메뉴(${S.groups.map(g=>esc(g.name)).join(' · ')})의 단말을 한 번에 찾습니다 · 행을 누르면 해당 메뉴에서 같은 검색어로 엽니다</div></div>
@@ -529,6 +532,7 @@ function renderSearch(){
         <div class="seg" id="sSeg">${[['all','전체'],['open','개통'],['closed','미개통'],['req','개통신청 중']].map(([k,t])=>`<button data-f="${k}" class="${o.filter===k?'on':''}">${t}</button>`).join('')}</div>
         ${searchBox(o,'s','Serial / SWING DB / ICCID / 서비스번호 / 차량번호 / 고객사 검색')}
         <select class="inp" id="sMenu"><option value="">메뉴 전체</option>${S.groups.map(g=>`<option value="${esc(g.id)}" ${o.menu===g.id?'selected':''}>${esc(g.name)} (${(mcnt[g.id]||0).toLocaleString()})</option>`).join('')}</select>
+        <select class="inp" id="sDev"><option value="">단말기명 전체</option>${devs.map(p=>`<option ${o.dev===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <select class="inp" id="sPur"><option value="">용도 전체</option>${purs.map(p=>`<option ${o.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <select class="inp" id="sPlan"><option value="">요금제 전체</option>${plans.map(p=>`<option ${o.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <span class="sp"></span><span style="color:var(--ink3)">조회 ${rs.length.toLocaleString()}건</span>
@@ -551,7 +555,8 @@ function renderSearch(){
   $$('.kpi',main).forEach(k=>k.onclick=()=>{o.filter=k.dataset.f;re();});
   $$('#sSeg button').forEach(b=>b.onclick=()=>{o.filter=b.dataset.f;re();});
   bindSearchBox(o,'s',()=>renderSearch());
-  $('#sMenu').onchange=e=>{o.menu=e.target.value;o.plan='';o.pur='';re();};
+  $('#sMenu').onchange=e=>{o.menu=e.target.value;o.plan='';o.pur='';o.dev='';re();};
+  $('#sDev').onchange=e=>{o.dev=e.target.value;re();};
   $('#sPur').onchange=e=>{o.pur=e.target.value;re();};
   $('#sPlan').onchange=e=>{o.plan=e.target.value;re();};
   $('#sSize').onchange=e=>{o.size=+e.target.value;re();};
@@ -564,7 +569,7 @@ function renderSearch(){
 /* 통합검색 → 해당 메뉴 + 같은 검색어 (검색어가 없으면 그 단말의 Serial로) */
 function openFromSearch(r){
   const q=UI.sr.q||r.Serial_Number||r['SWING DB']||''; if(!UI.sr.q){ UI.from=''; UI.to=''; }
-  UI.view='group'; UI.gid=r.g; UI.filter='all'; UI.q=q; UI._d=null; UI.plan=''; UI.pur=''; UI.sort={f:'',dir:0}; UI.sel.clear(); UI.fromSearch=true; UI.flash=r.id;
+  UI.view='group'; UI.gid=r.g; UI.filter='all'; UI.q=q; UI._d=null; UI.plan=''; UI.pur=''; UI.dev=''; UI.sort={f:'',dir:0}; UI.sel.clear(); UI.fromSearch=true; UI.flash=r.id;
   const rs=filtered(); const idx=rs.findIndex(x=>x.id===r.id); const sz=UI.size||Math.max(rs.length,1); UI.page=idx>=0?Math.floor(idx/sz)+1:1;
   render();
 }
@@ -1907,7 +1912,7 @@ function migrate3(st){ if((st.mig||0)>=3) return; if(!st.devPresets){const p=def
 /* ---------------- boot ---------------- */
 function runMigrations(){ migrate(S); migrate2(S); migrate3(S); migrate4(S); migrate5(S); migrate6(S); migrate7(S); migrate8(S); migrate9(S); migrate10(S); }
 function bindNav(){ $('#navSearch').onclick=()=>{UI.view='search';render();}; $('#navGrpEdit').onclick=openGroupEdit; $('#navDash').onclick=()=>{UI.view='dash';render();}; }
-window.__swGo=function(v){ if(!v||!S) return; if(v.view==='group'){ if(!grp(v.gid)) return; if(UI.view==='group'&&UI.gid===v.gid) return; UI.fromSearch=false; UI.view='group'; UI.gid=v.gid; UI.page=1; UI.sel.clear(); UI.filter='all'; UI.q=''; UI._d=null; UI.plan=''; UI.pur=''; }
+window.__swGo=function(v){ if(!v||!S) return; if(v.view==='group'){ if(!grp(v.gid)) return; if(UI.view==='group'&&UI.gid===v.gid) return; UI.fromSearch=false; UI.view='group'; UI.gid=v.gid; UI.page=1; UI.sel.clear(); UI.filter='all'; UI.q=''; UI._d=null; UI.plan=''; UI.pur=''; UI.dev=''; }
   else if(v.view==='set'){ if(UI.view==='set'&&UI.set===v.set) return; UI.view='set'; UI.set=v.set||'group'; }
   else if(v.view==='search'){ if(v.q!=null){ UI.sr.q=String(v.q); UI.sr._d=null; UI.sr.page=1; UI.sr.filter='all'; UI.sr.menu=''; } else if(UI.view==='search') return; UI.view='search'; }
   else { if(UI.view==='dash') return; UI.view='dash'; } render(); };
