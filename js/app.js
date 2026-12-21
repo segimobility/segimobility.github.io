@@ -186,6 +186,16 @@ function enterApp() {
   $('#bSub').textContent = '재고 자산 · SWING 개통 · 에이렌탈 청구 · ' + (CFG.VERSION || '');
   document.title = CFG.APP_NAME || '재고/자산관리 통합';
   renderMe(); clearInterval(pollT); pollT = setInterval(poll, 30000);
+  // 왼쪽 메뉴 자동 숨김 (📌로 고정 · 해제, 브라우저에 기억)
+  const applyPin = () => $('#app').classList.toggle('auto', !ls.get('int-side-pin', false));
+  applyPin();
+  $('#pinSide').onclick = ev => { ev.stopPropagation(); ls.set('int-side-pin', !ls.get('int-side-pin', false)); $('.side').classList.remove('open'); applyPin(); };
+  // 터치 화면: 누르면 펼치고, 메뉴를 고르거나 바깥을 누르면 접힘
+  if (!window.__sideBound) { window.__sideBound = true;
+  $('.side').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' || !$('#app').classList.contains('auto')) return; const s = $('.side'); if (!s.classList.contains('open')) { s.classList.add('open'); ev.preventDefault(); ev.stopPropagation(); s.__justOpened = true; } }, true);
+  $('.side').addEventListener('click', ev => { const s = $('.side'); if (s.__justOpened) { s.__justOpened = false; ev.preventDefault(); ev.stopPropagation(); return; } if (s.classList.contains('open') && ev.target.closest('li')) setTimeout(() => s.classList.remove('open'), 150); }, true);
+  document.addEventListener('click', ev => { if (!ev.target.closest('.side')) $('.side').classList.remove('open'); });
+  }
   if (ME.role === 'master') refreshPending();
   if (V.page) openPage(V.page); else openMod(V.mod || 'asset');
 }
@@ -198,7 +208,7 @@ function saveView() { ls.set('int-view', { mod: V.mod, at: V.at, bt: V.bt, sw: V
 function renderNav() {
   const cur = V.page ? (V.page === 'me' ? '' : 'sys') : V.mod;
   const menu = (list, mod, curId) => list.map(m => m.g ? `<div class="nav-sub">${esc(m.g)}</div>` : `<li data-mod="${mod}" data-m="${esc(m.id)}" class="${!V.page && V.mod === mod && curId === m.id ? 'on' : ''}">${esc(m.t)}</li>`).join('');
-  const cat = (k, name, ic, color, body) => `<div class="cat ${CAT_CLOSED[k] ? 'closed' : ''} ${cur === k ? 'cur' : ''}" data-cat="${k}"><span class="ic" style="background:${color}">${ic}</span>${esc(name)}<span class="car">▼</span></div><div class="cat-body ${CAT_CLOSED[k] ? 'closed' : ''}">${body}</div>`;
+  const cat = (k, name, ic, color, body) => `<div class="cat ${CAT_CLOSED[k] ? 'closed' : ''} ${cur === k ? 'cur' : ''}" data-cat="${k}" title="${esc(name)}"><span class="ic" style="background:${color}">${ic}</span><span class="cn">${esc(name)}</span><span class="car">▼</span></div><div class="cat-body ${CAT_CLOSED[k] ? 'closed' : ''}">${body}</div>`;
   // SWING 메뉴 (섹션 목록은 SWING 화면에서 받아 옴)
   const sw = V.sw || {}; const onSw = !V.page && V.mod === 'swing';
   let swBody = `<ul class="nav"><li data-sw="dash" class="${onSw && sw.view === 'dash' ? 'on' : ''}">📊 대시보드</li><li data-sw="search" class="${onSw && sw.view === 'search' ? 'on' : ''}">🔍 단말개통 통합검색</li></ul>`;

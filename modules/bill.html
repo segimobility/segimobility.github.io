@@ -615,7 +615,7 @@ function renderList(m){
   '<section class="card"><div class="card-h"><h2>단말 목록 <span class="muted">'+list.length+'건</span></h2>'+
    '<div class="row gap"><button class="btn sm" id="carBulk">차량번호 일괄 수정</button><button class="btn sm" id="expList">목록 엑셀 다운로드</button></div></div>'+
    '<div class="filters">'+
-    '<input id="fQ" placeholder="단말기명·Serial·차량번호·차대번호 검색" value="'+esc(view.q)+'">'+
+    '<input id="fQ" placeholder="단말기명·Serial·차량번호·차대번호 검색" value="'+esc(view.qd!=null?view.qd:view.q)+'"><button class="btn primary sm" id="fGo">🔍 검색</button>'+
     sel('fParty',[['','청구처 전체']].concat(S.settings.parties.map(function(p){return [p.id,partyLabel(p)];})).concat(unassigned?[['__none','미지정']]:[]),view.party)+
     sel('fBill',[['','청구상태 전체'],['y','청구 등록'],['n','미청구']].concat(view.bill==='nofw'?[['nofw','FW 미등록 청구건']]:[]),view.bill)+
     sel('fMonths',[['','계약기간 전체']].concat(monthsOpts.map(function(v){return [v,monthsLabel(+v)];})),view.months)+
@@ -640,9 +640,10 @@ function renderList(m){
    sel('pPer',[['50','50개씩'],['100','100개씩'],['300','300개씩'],['500','500개씩'],['1000','1000개씩'],['0','전체보기']],String(view.per))+'</div>'+
   '</section>';
 
-  var t; $('#fQ').oninput=function(e){ clearTimeout(t); t=setTimeout(function(){ view.q=e.target.value; view.page=1; renderList(m); var i=$('#fQ'); i.focus(); i.setSelectionRange(i.value.length,i.value.length); },250); };
+  var goQ=function(){ view.q=String($('#fQ').value||'').trim(); view.qd=null; view.page=1; renderList(m); };
+  $('#fQ').oninput=function(e){ view.qd=e.target.value; }; $('#fQ').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); goQ(); } }; $('#fGo').onclick=goQ;
   [['fParty','party'],['fBill','bill'],['fMonths','months'],['fDate','date'],['fType','type']].forEach(function(x){ $('#'+x[0]).onchange=function(e){ view[x[1]]=e.target.value; view.page=1; renderList(m); }; });
-  $('#fReset').onclick=function(){ view.q=view.party=view.bill=view.months=view.date=view.type=''; view.sortKey=''; view.sortDir=1; view.page=1; renderList(m); };
+  $('#fReset').onclick=function(){ view.qd=null; view.q=view.party=view.bill=view.months=view.date=view.type=''; view.sortKey=''; view.sortDir=1; view.page=1; renderList(m); };
   $('#fSortKey').onchange=function(e){ view.sortKey=e.target.value; view.page=1; renderList(m); };
   $('#fSortDir').onchange=function(e){ view.sortDir=+e.target.value; if(!view.sortKey) view.sortKey='seq'; view.page=1; renderList(m); };
   $$('th[data-sort]',m).forEach(function(th){ th.onclick=function(){

@@ -219,7 +219,8 @@ function hostPush(){ clearTimeout(hostT); hostT=null; if(!SWHOST||!S) return; S.
 
 /* ---------------- state ---------------- */
 let S = null;
-let UI = {sr:{filter:'all',q:'',plan:'',pur:'',menu:'',df:'등록일시',from:'',to:'',page:1,size:100,sort:{f:'',dir:0}}, fromSearch:false, flash:null, view:'group', gid:null, set:null, filter:'all', q:'', plan:'', pur:'', df:'등록일시', from:'', to:'', page:1, size:100, sel:new Set(), sort:{f:'',dir:0}};
+function weekAgo(){const d=new Date();d.setDate(d.getDate()-7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+let UI = {sr:{filter:'all',q:'',plan:'',pur:'',menu:'',df:'개통일자',from:weekAgo(),to:today(),page:1,size:100,sort:{f:'',dir:0}}, fromSearch:false, flash:null, view:'group', gid:null, set:null, filter:'all', q:'', plan:'', pur:'', df:'개통일자', from:weekAgo(), to:today(), page:1, size:100, sel:new Set(), sort:{f:'',dir:0}};
 let rowSeq = 1;
 
 function seedState(){
@@ -354,7 +355,7 @@ function dropZone(el,input,onFile){
 function renderNav(){
   const cnt={}; S.rows.forEach(r=>cnt[r.g]=(cnt[r.g]||0)+1);
   $('#navGroups').innerHTML=S.groups.map(g=>`<li data-g="${esc(g.id)}" class="${UI.view==='group'&&UI.gid===g.id?'on':''}"><span class="nm">${esc(g.name)}</span>${g.view?'<span class="tag-view">VIEW</span>':''}<span class="ct">${(cnt[g.id]||0).toLocaleString()}</span></li>`).join('');
-  $$('#navGroups li').forEach(li=>li.onclick=()=>{UI.view='group';UI.gid=li.dataset.g;UI.page=1;UI.sel.clear();UI.filter='all';UI.q='';UI.plan='';UI.pur='';UI.fromSearch=false;render();});
+  $$('#navGroups li').forEach(li=>li.onclick=()=>{UI.view='group';UI.gid=li.dataset.g;UI.page=1;UI.sel.clear();UI.filter='all';UI.q='';UI._d=null;UI.plan='';UI.pur='';UI.fromSearch=false;render();});
   $$('#navSet li').forEach(li=>{li.classList.toggle('on',UI.view==='set'&&UI.set===li.dataset.set);li.onclick=()=>{UI.view='set';UI.set=li.dataset.set;render();};});
   if(SWHOST){ try{ SWHOST.nav({view:UI.view,gid:UI.gid,set:UI.set,groups:S.groups.map(g=>({id:g.id,name:g.name,view:!!g.view,count:cnt[g.id]||0}))}); }catch(e){} }
 }
@@ -370,12 +371,33 @@ function applyFilters(rs,o){
   else if(o.filter==='req') rs=rs.filter(r=>!isOpen(r)&&r.req);
   if(o.plan) rs=rs.filter(r=>(r['요금제']||'(없음)')===o.plan);
   if(o.pur) rs=rs.filter(r=>(r['용도']||'(없음)')===o.pur);
-  if(o.from||o.to){ const f=o.df; rs=rs.filter(r=>{ const d=dateKey(r[f]); if(!d) return false; return (!o.from||d>=o.from)&&(!o.to||d<=o.to); }); }
+  if((o.from||o.to)&&!o.q){ const f=o.df; rs=rs.filter(r=>{ const d=dateKey(r[f]); if(!d) return false; return (!o.from||d>=o.from)&&(!o.to||d<=o.to); }); }
   if(o.sort.f&&o.sort.dir){ const f=o.sort.f, d=o.sort.dir, col=new Intl.Collator('ko',{numeric:true,sensitivity:'base'});
     const isD=['개통일자','접수일','장착일'].includes(f); const key=v=>{v=String(v??'').trim(); if(!isD) return v; const m=v.match(/^(\d{2}|\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/); return m?`${m[1].length===2?'20'+m[1]:m[1]}-${pad(m[2])}-${pad(m[3])}`:v;};
     rs=rs.slice().sort((a,b)=>{const x=key(a[f]), y=key(b[f]); if(!x&&!y) return a.id-b.id; if(!x) return 1; if(!y) return -1; return (col.compare(x,y)||a.id-b.id)*d;}); }
   if(o.q){const q=o.q.toUpperCase().replace(/-/g,''); rs=rs.filter(r=>[r.Serial_Number,r['SWING DB'],r.ICCID,r.IMEI,r['MO Number'],r['BLE MAC'],r['USIM일련번호'],r['서비스번호'],r['고객사'],r['차량번호'],r['구분'],r['용도'],r['단말기명']].some(v=>String(v||'').toUpperCase().replace(/-/g,'').includes(q)));}
   return rs;
+}
+function dv(o,k){ return o._d&&o._d[k]!=null?o._d[k]:o[k]; }
+function searchBox(o,pfx,ph){ // 검색어 + 기간 + [검색] 버튼 (입력만으로는 검색하지 않음)
+  const pend=o._d&&Object.keys(o._d).length;
+  return `<input class="inp search" id="${pfx}Q" placeholder="${ph}" value="${esc(dv(o,'q'))}">
+        <span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${dv(o,'from')||dv(o,'to')?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff" title="기본: 오늘 기준 최근 7일 · 검색어가 있으면 기간을 적용하지 않습니다">
+          <select class="inp" id="${pfx}Df" style="border:0;padding:4px 2px">${['개통일자','등록일시','수정일시','장착일','접수일'].map(x=>`<option ${dv(o,'df')===x?'selected':''}>${x}</option>`).join('')}</select>
+          <input type="date" class="inp" id="${pfx}From" value="${dv(o,'from')}" style="border:0;padding:4px 2px"> ~ <input type="date" class="inp" id="${pfx}To" value="${dv(o,'to')}" style="border:0;padding:4px 2px">
+          <button class="btn sm" id="${pfx}Wk" title="오늘 기준 최근 7일">7일</button>${dv(o,'from')||dv(o,'to')?`<button class="btn sm" id="${pfx}Dclr" title="기간 해제 (전체 기간)">✕</button>`:''}</span>
+        <button class="btn sm pri" id="${pfx}Go">🔍 검색</button>${o.q&&(o.from||o.to)?'<span class="dim" style="font-size:11px">검색어 우선 · 기간 미적용</span>':''}${pend?'<span style="font-size:11px;color:var(--warn,#c2680c)">조건 변경됨 — [검색]을 누르세요</span>':''}`;
+}
+function bindSearchBox(o,pfx,rerender){
+  const d=()=>(o._d=o._d||{});
+  const go=()=>{ if(o._d){ ['q','df','from','to'].forEach(k=>{ if(o._d[k]!=null) o[k]=k==='q'?String(o._d[k]).trim():o._d[k]; }); o._d=null; } o.page=1; rerender(); };
+  const q=$('#'+pfx+'Q'); q.oninput=e=>{d().q=e.target.value;}; q.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); d().q=q.value; go(); } };
+  $('#'+pfx+'Df').onchange=e=>{d().df=e.target.value;};
+  $('#'+pfx+'From').onchange=e=>{d().from=e.target.value;};
+  $('#'+pfx+'To').onchange=e=>{d().to=e.target.value;};
+  $('#'+pfx+'Wk').onclick=()=>{ d().from=weekAgo(); d().to=today(); go(); };
+  if($('#'+pfx+'Dclr')) $('#'+pfx+'Dclr').onclick=()=>{ d().from=''; d().to=''; go(); };
+  $('#'+pfx+'Go').onclick=()=>{ d().q=q.value; go(); };
 }
 function renderGroup(keep){
   const sc=keep?{m:$('#main').scrollTop,t:$('.tbl-wrap')?.scrollTop||0,l:$('.tbl-wrap')?.scrollLeft||0}:null;
@@ -422,11 +444,7 @@ function renderGroupInner(){
           <button data-f="closed" class="${UI.filter==='closed'?'on':''}">미개통</button>
           <button data-f="req" class="${UI.filter==='req'?'on':''}">개통신청 중</button>
         </div>
-        <input class="inp search" id="q" placeholder="Serial / SWING DB / ICCID / 서비스번호 / 고객사 검색" value="${esc(UI.q)}">
-        <span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${UI.from||UI.to?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff">
-          <select class="inp" id="fDf" style="border:0;padding:4px 2px">${['등록일시','수정일시','개통일자','장착일','접수일'].map(x=>`<option ${UI.df===x?'selected':''}>${x}</option>`).join('')}</select>
-          <input type="date" class="inp" id="fFrom" value="${UI.from}" style="border:0;padding:4px 2px"> ~ <input type="date" class="inp" id="fTo" value="${UI.to}" style="border:0;padding:4px 2px">
-          <button class="btn sm" id="fToday" title="오늘">오늘</button>${UI.from||UI.to?'<button class="btn sm" id="fDclr" title="기간 해제">✕</button>':''}</span>
+        ${searchBox(UI,'g','Serial / SWING DB / ICCID / 서비스번호 / 고객사 검색')}
         <select class="inp" id="fPur"><option value="">용도 전체</option>${pursInGroup.map(p=>`<option ${UI.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <select class="inp" id="fPlan"><option value="">요금제 전체</option>${plansInGroup.map(p=>`<option ${UI.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <span class="sp"></span>
@@ -457,14 +475,9 @@ function renderGroupInner(){
   </div>`;
   $$('.kpi',main).forEach(k=>k.onclick=()=>{UI.filter=k.dataset.f;UI.page=1;renderGroup();});
   $$('#seg button').forEach(b=>b.onclick=()=>{UI.filter=b.dataset.f;UI.page=1;renderGroup();});
-  let qt; $('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{UI.q=e.target.value.trim();UI.page=1;renderGroup();const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length);},250);};
+  bindSearchBox(UI,'g',()=>renderGroup());
   $('#fPlan').onchange=e=>{UI.plan=e.target.value;UI.page=1;renderGroup();};
   $('#fPur').onchange=e=>{UI.pur=e.target.value;UI.page=1;renderGroup();};
-  $('#fDf').onchange=e=>{UI.df=e.target.value;UI.page=1;renderGroup();};
-  $('#fFrom').onchange=e=>{UI.from=e.target.value;UI.page=1;renderGroup();};
-  $('#fTo').onchange=e=>{UI.to=e.target.value;UI.page=1;renderGroup();};
-  $('#fToday').onclick=()=>{UI.from=UI.to=today();UI.page=1;renderGroup();};
-  if($('#fDclr')) $('#fDclr').onclick=()=>{UI.from=UI.to='';UI.page=1;renderGroup();};
   $('#size').onchange=e=>{UI.size=+e.target.value;UI.page=1;renderGroup();};
   $$('.pg').forEach(b=>b.onclick=()=>{UI.page=+b.dataset.p;renderGroup();});
   if(!v){
@@ -514,12 +527,8 @@ function renderSearch(){
     <div class="card">
       <div class="toolbar">
         <div class="seg" id="sSeg">${[['all','전체'],['open','개통'],['closed','미개통'],['req','개통신청 중']].map(([k,t])=>`<button data-f="${k}" class="${o.filter===k?'on':''}">${t}</button>`).join('')}</div>
-        <input class="inp search" id="sQ" placeholder="Serial / SWING DB / ICCID / 서비스번호 / 차량번호 / 고객사 검색" value="${esc(o.q)}">
+        ${searchBox(o,'s','Serial / SWING DB / ICCID / 서비스번호 / 차량번호 / 고객사 검색')}
         <select class="inp" id="sMenu"><option value="">메뉴 전체</option>${S.groups.map(g=>`<option value="${esc(g.id)}" ${o.menu===g.id?'selected':''}>${esc(g.name)} (${(mcnt[g.id]||0).toLocaleString()})</option>`).join('')}</select>
-        <span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${o.from||o.to?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff">
-          <select class="inp" id="sDf" style="border:0;padding:4px 2px">${['등록일시','수정일시','개통일자','장착일','접수일'].map(x=>`<option ${o.df===x?'selected':''}>${x}</option>`).join('')}</select>
-          <input type="date" class="inp" id="sFrom" value="${o.from}" style="border:0;padding:4px 2px"> ~ <input type="date" class="inp" id="sTo" value="${o.to}" style="border:0;padding:4px 2px">
-          ${o.from||o.to?'<button class="btn sm" id="sDclr" title="기간 해제">✕</button>':''}</span>
         <select class="inp" id="sPur"><option value="">용도 전체</option>${purs.map(p=>`<option ${o.pur===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <select class="inp" id="sPlan"><option value="">요금제 전체</option>${plans.map(p=>`<option ${o.plan===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
         <span class="sp"></span><span style="color:var(--ink3)">조회 ${rs.length.toLocaleString()}건</span>
@@ -541,12 +550,8 @@ function renderSearch(){
   const re=()=>{o.page=1;renderSearch();};
   $$('.kpi',main).forEach(k=>k.onclick=()=>{o.filter=k.dataset.f;re();});
   $$('#sSeg button').forEach(b=>b.onclick=()=>{o.filter=b.dataset.f;re();});
-  let qt; $('#sQ').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{o.q=e.target.value.trim();re();const q=$('#sQ');q.focus();q.setSelectionRange(q.value.length,q.value.length);},250);};
+  bindSearchBox(o,'s',()=>renderSearch());
   $('#sMenu').onchange=e=>{o.menu=e.target.value;o.plan='';o.pur='';re();};
-  $('#sDf').onchange=e=>{o.df=e.target.value;re();};
-  $('#sFrom').onchange=e=>{o.from=e.target.value;re();};
-  $('#sTo').onchange=e=>{o.to=e.target.value;re();};
-  if($('#sDclr')) $('#sDclr').onclick=()=>{o.from=o.to='';re();};
   $('#sPur').onchange=e=>{o.pur=e.target.value;re();};
   $('#sPlan').onchange=e=>{o.plan=e.target.value;re();};
   $('#sSize').onchange=e=>{o.size=+e.target.value;re();};
@@ -558,8 +563,8 @@ function renderSearch(){
 }
 /* 통합검색 → 해당 메뉴 + 같은 검색어 (검색어가 없으면 그 단말의 Serial로) */
 function openFromSearch(r){
-  const q=UI.sr.q||r.Serial_Number||r['SWING DB']||'';
-  UI.view='group'; UI.gid=r.g; UI.filter='all'; UI.q=q; UI.plan=''; UI.pur=''; UI.from=''; UI.to=''; UI.sort={f:'',dir:0}; UI.sel.clear(); UI.fromSearch=true; UI.flash=r.id;
+  const q=UI.sr.q||r.Serial_Number||r['SWING DB']||''; if(!UI.sr.q){ UI.from=''; UI.to=''; }
+  UI.view='group'; UI.gid=r.g; UI.filter='all'; UI.q=q; UI._d=null; UI.plan=''; UI.pur=''; UI.sort={f:'',dir:0}; UI.sel.clear(); UI.fromSearch=true; UI.flash=r.id;
   const rs=filtered(); const idx=rs.findIndex(x=>x.id===r.id); const sz=UI.size||Math.max(rs.length,1); UI.page=idx>=0?Math.floor(idx/sz)+1:1;
   render();
 }
@@ -1902,9 +1907,9 @@ function migrate3(st){ if((st.mig||0)>=3) return; if(!st.devPresets){const p=def
 /* ---------------- boot ---------------- */
 function runMigrations(){ migrate(S); migrate2(S); migrate3(S); migrate4(S); migrate5(S); migrate6(S); migrate7(S); migrate8(S); migrate9(S); migrate10(S); }
 function bindNav(){ $('#navSearch').onclick=()=>{UI.view='search';render();}; $('#navGrpEdit').onclick=openGroupEdit; $('#navDash').onclick=()=>{UI.view='dash';render();}; }
-window.__swGo=function(v){ if(!v||!S) return; if(v.view==='group'){ if(!grp(v.gid)) return; if(UI.view==='group'&&UI.gid===v.gid) return; UI.fromSearch=false; UI.view='group'; UI.gid=v.gid; UI.page=1; UI.sel.clear(); UI.filter='all'; UI.q=''; UI.plan=''; UI.pur=''; }
+window.__swGo=function(v){ if(!v||!S) return; if(v.view==='group'){ if(!grp(v.gid)) return; if(UI.view==='group'&&UI.gid===v.gid) return; UI.fromSearch=false; UI.view='group'; UI.gid=v.gid; UI.page=1; UI.sel.clear(); UI.filter='all'; UI.q=''; UI._d=null; UI.plan=''; UI.pur=''; }
   else if(v.view==='set'){ if(UI.view==='set'&&UI.set===v.set) return; UI.view='set'; UI.set=v.set||'group'; }
-  else if(v.view==='search'){ if(v.q!=null){ UI.sr.q=String(v.q); UI.sr.page=1; UI.sr.filter='all'; UI.sr.menu=''; } else if(UI.view==='search') return; UI.view='search'; }
+  else if(v.view==='search'){ if(v.q!=null){ UI.sr.q=String(v.q); UI.sr._d=null; UI.sr.page=1; UI.sr.filter='all'; UI.sr.menu=''; } else if(UI.view==='search') return; UI.view='search'; }
   else { if(UI.view==='dash') return; UI.view='dash'; } render(); };
 window.__swCmd=function(c){ if(c==='grpEdit') openGroupEdit(); };
 window.__swBusy=function(){ return !!hostT || !!(document.querySelector('#modalRoot')&&document.querySelector('#modalRoot').children.length); };

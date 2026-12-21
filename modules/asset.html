@@ -834,10 +834,10 @@ function filterAssets(st){
   if(st.expiring&&!(a.regDate&&!["WO","SOLD","WOT"].includes(a.cls)&&expireOf(a)<=warnDate))return false;
   if(st.avail&&!available(a))return false;
   if(many&&!many.has(a.sn))return false;if(one&&!(a.sn+" "+m.name+" "+a.car+" "+a.cust).toUpperCase().includes(one))return false;
-  const d=a[st.basis]||"";if(st.from&&d<st.from)return false;if(st.to&&(!d||d>st.to))return false;return true});
+  if(!q.length){const d=a[st.basis]||"";if(st.from&&d<st.from)return false;if(st.to&&(!d||d>st.to))return false}return true});
 }
 R.assets=()=>{
- const st=ST.assets=Object.assign({tab:"",q:"",name:"",modelId:"",cls:"",st:"",s4:"",cust:"",inst:"",acct:"",expiring:false,avail:false,basis:"inDate",from:"",to:"",page:1,size:100,sel:new Set()},ST.assets||{});
+ const st=ST.assets=Object.assign({tab:"",q:"",name:"",modelId:"",cls:"",st:"",s4:"",cust:"",inst:"",acct:"",expiring:false,avail:false,basis:"inDate",from:(()=>{const d=new Date();d.setDate(d.getDate()-7);return fmtD(d)})(),to:TODAY,page:1,size:100,sel:new Set()},ST.assets||{});
  if(!(st.sel instanceof Set))st.sel=new Set(st.sel||[]);
  const list=filterAssets(st);const pages=Math.max(1,Math.ceil(list.length/st.size));if(st.page>pages)st.page=pages;
  const view=list.slice((st.page-1)*st.size,st.page*st.size);
@@ -848,15 +848,15 @@ R.assets=()=>{
  const selN=st.sel.size;
  return `<div class="card"><div class="tabs" role="tablist">${tabs}</div>
  <div class="filters">
-  <div class="f"><label>검색 (S/N 여러 개는 줄바꿈·쉼표)</label><input class="inp" id="a-q" value="${esc(st.q)}" placeholder="S/N, 단말명, 차량번호, 고객사" style="width:220px"></div>
+  <div class="f"><label>검색 (S/N 여러 개는 줄바꿈·쉼표)</label><input class="inp" id="a-q" value="${esc(st._d&&st._d.q!=null?st._d.q:st.q)}" placeholder="S/N, 단말명, 차량번호, 고객사" style="width:220px"></div>
   <div class="f"><label>단말명</label><select class="sel" id="a-name">${opt("","전체",st.name)}${[...new Set(S.models.filter(m=>!st.tab||m.group===st.tab).map(m=>m.name))].map(n=>opt(n,n,st.name)).join("")}</select></div>
   <div class="f"><label>모델명</label><select class="sel" id="a-model">${opt("","전체",st.modelId)}${S.models.filter(m=>(!st.tab||m.group===st.tab)&&(!st.name||m.name===st.name)).map(m=>opt(m.id,(st.name?"":m.name+" · ")+(m.item||"-")+(m.use?"":" (사용중지)"),st.modelId)).join("")}</select></div>
   <div class="f"><label>자산구분</label><select class="sel" id="a-cls">${opt("","전체",st.cls)}${classesSorted().map(c=>opt(c.code,c.name,st.cls)).join("")}</select></div>
   <div class="f"><label>자산상태</label><select class="sel" id="a-st">${opt("","전체",st.st)}${allStates.map(s=>opt(s,s,st.st)).join("")}</select></div>
   <div class="f"><label>재고분류</label><select class="sel" id="a-s4">${opt("","전체",st.s4)}${Object.entries(STOCK4).map(([k,x])=>opt(k,x.n,st.s4)).join("")}</select></div>
   <div class="f"><label>장착상태</label><select class="sel" id="a-inst">${opt("","전체",st.inst)}${["장착대기","장착완료","사용시작","탈거완료","-"].map(s=>opt(s,s,st.inst)).join("")}</select></div>
-  <div class="f"><label>기간</label><div class="row"><select class="sel" id="a-basis">${opt("inDate","최초입고일",st.basis)}${opt("regDate","최초 자산등록일",st.basis)}${opt("outDate","출고일",st.basis)}</select><input class="inp" type="date" id="a-from" value="${st.from}"> ~ <input class="inp" type="date" id="a-to" value="${st.to}"></div></div>
-  <div class="f"><label>&nbsp;</label><div class="row"><button class="btn" type="button" data-act="aReset">초기화</button><button class="btn" type="button" data-act="csvAssets">엑셀(CSV)</button></div></div>
+  <div class="f"><label>기간</label><div class="row"><select class="sel" id="a-basis">${opt("inDate","최초입고일",st.basis)}${opt("regDate","최초 자산등록일",st.basis)}${opt("outDate","출고일",st.basis)}</select><input class="inp" type="date" id="a-from" value="${st.from}"> ~ <input class="inp" type="date" id="a-to" value="${st.to}"></div>${st.q&&(st.from||st.to)?'<span class="hint">검색어 우선 · 기간 미적용</span>':""}</div>
+  <div class="f"><label>&nbsp;</label><div class="row"><button class="btn pri" type="button" id="a-go">🔍 검색</button><button class="btn" type="button" data-act="aReset">초기화</button><button class="btn" type="button" data-act="csvAssets">엑셀(CSV)</button></div></div>
  </div>
  ${chipsActive.length?`<div class="selbar" style="background:#fbfcfd;border-color:var(--line2)">대시보드 조건: ${chipsActive.map(c=>`<button type="button" class="chip on" data-unchip="${c.k}">${esc(c.t)} ×</button>`).join("")}</div>`:""}
  <div class="selbar"><span>총 <b>${num(list.length)}</b>건 · 선택 <b>${num(selN)}</b>건</span><span style="flex:1"></span>
@@ -873,7 +873,7 @@ R.assets=()=>{
 };
 AFTER.assets=()=>{const st=ST.assets;
  const bind=(id,k,ev)=>{const e=$(id);if(!e)return;e.addEventListener(ev||"change",()=>{st[k]=e.value;st.page=1;render();if(ev==="input"){const n=$(id);n.focus();n.setSelectionRange(n.value.length,n.value.length)}})};
- bind("#a-q","q","input");bind("#a-model","modelId");{const e=$("#a-name");e&&e.addEventListener("change",()=>{st.name=e.value;st.modelId="";st.page=1;render()})}bind("#a-cls","cls");bind("#a-st","st");bind("#a-s4","s4");bind("#a-inst","inst");bind("#a-basis","basis");bind("#a-from","from");bind("#a-to","to");
+ {const e=$("#a-q");if(e){e.addEventListener("input",()=>{(st._d=st._d||{}).q=e.value});e.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();$("#a-go").click()}})}}bind("#a-model","modelId");{const e=$("#a-name");e&&e.addEventListener("change",()=>{st.name=e.value;st.modelId="";st.page=1;render()})}bind("#a-cls","cls");bind("#a-st","st");bind("#a-s4","s4");bind("#a-inst","inst");["basis","from","to"].forEach(k=>{const e=$("#a-"+k);e&&e.addEventListener("change",()=>{(st._d=st._d||{})[k]=e.value})});{const g=$("#a-go");g&&g.addEventListener("click",()=>{const d=st._d||{};st.q=String(d.q!=null?d.q:$("#a-q").value).trim();["basis","from","to"].forEach(k=>{if(d[k]!=null)st[k]=d[k]});st._d=null;st.page=1;render()})}
  const sz=$("#a-size");sz&&sz.addEventListener("change",()=>{st.size=Number(sz.value);st.page=1;render()});
  const all=$("#a-all");all&&all.addEventListener("change",()=>{const view=$$("[data-chk]").map(x=>x.dataset.chk);view.forEach(sn=>all.checked?st.sel.add(sn):st.sel.delete(sn));render()});
 };
@@ -928,21 +928,22 @@ const uStat=u=>u.sw?u.stat:u.cancel?"해지":u.open?"개통":"미개통";
 const uBadge=u=>u.sw?(u.stat==='개통'?'<span class="badge b-ok">개통</span>':u.stat==='개통신청 중'?'<span class="badge b-info">개통신청 중</span>':'<span class="badge b-warn">미개통</span>'):u.cancel?'<span class="badge b-gray">해지</span>':u.open?'<span class="badge b-ok">개통</span>':'<span class="badge b-warn">미개통</span>';
 const uSrc=u=>u.sw?"SWING":(u.src||"엑셀");
 function uHist(u,act,detail){(u.h=u.h||[]).push([nowTs(),act,detail||""])}
-R.comm=()=>{const st=ST.comm=ST.comm||{q:"",inst:"",basis:"open",from:"",to:"",stat:"",src:"",sel:new Set()};if(!(st.sel instanceof Set))st.sel=new Set();if(st.stat===undefined)st.stat="";if(st.src===undefined)st.src="";if(!st.page)st.page=1;if(!st.size)st.size=100;
+R.comm=()=>{const st=ST.comm=ST.comm||{q:"",inst:"",basis:"open",from:(()=>{const d=new Date();d.setDate(d.getDate()-7);return fmtD(d)})(),to:TODAY,stat:"",src:"",sel:new Set()};if(!(st.sel instanceof Set))st.sel=new Set();if(st.stat===undefined)st.stat="";if(st.src===undefined)st.src="";if(!st.page)st.page=1;if(!st.size)st.size=100;
  const q=st.q.toUpperCase();
  const SWL=swLines();const ownSn=new Set(S.usim.map(u=>nk(u.sn)).filter(Boolean)),ownCtn=new Set(S.usim.map(u=>nk(u.ctn)).filter(Boolean));
  const ALL=S.usim.concat((SWL||[]).filter(x=>!(x.sn&&ownSn.has(nk(x.sn)))&&!(x.ctn&&ownCtn.has(nk(x.ctn)))));
- const base=ALL.filter(u=>{const a=aOf(u.sn);if(st.inst&&(a?a.inst:"-")!==st.inst)return false;if(st.src&&uSrc(u)!==st.src)return false;if(q&&!(u.sn+" "+u.iccid+" "+u.ctn+" "+(a?a.car:"")+" "+(u.car||"")+" "+(u.cust||"")+" "+(u.menu||"")+" "+(u.memo||"")).toUpperCase().includes(q))return false;const d=u[st.basis]||"";if(st.from&&d<st.from)return false;if(st.to&&(!d||d>st.to))return false;return true});
+ const base=ALL.filter(u=>{const a=aOf(u.sn);if(st.inst&&(a?a.inst:"-")!==st.inst)return false;if(st.src&&uSrc(u)!==st.src)return false;if(q&&!(u.sn+" "+u.iccid+" "+u.ctn+" "+(a?a.car:"")+" "+(u.car||"")+" "+(u.cust||"")+" "+(u.menu||"")+" "+(u.memo||"")).toUpperCase().includes(q))return false;if(!q){const d=u[st.basis]||"";if(st.from&&d<st.from)return false;if(st.to&&(!d||d>st.to))return false}return true});
  const cnt={"":base.length};base.forEach(u=>{const k=uStat(u);cnt[k]=(cnt[k]||0)+1});
  const list=base.filter(u=>!st.stat||uStat(u)===st.stat).sort((x,y)=>(y.open||"").localeCompare(x.open||"")||String(x.sn||"").localeCompare(String(y.sn||"")));
  const pages=Math.max(1,Math.ceil(list.length/st.size));if(st.page>pages)st.page=pages;const view=list.slice((st.page-1)*st.size,st.page*st.size);
  const selU=S.usim.filter(u=>st.sel.has(u.ctn)),selOpen=selU.filter(u=>!u.cancel).length,selCan=selU.filter(u=>u.cancel).length;
  const rem=u=>{if(!u.open||!u.months)return "-";if(u.cancel)return '<span class="zero">-</span>';const o=new Date(u.open),n=new Date();return Math.max(0,Number(u.months)-((n.getFullYear()-o.getFullYear())*12+(n.getMonth()-o.getMonth())+1))};
  return `<div class="card"><div class="filters">
- <div class="f"><label>검색</label><input class="inp" id="c-q" value="${esc(st.q)}" placeholder="S/N, ICCID, 차량번호, CTN, 메모"></div>
+ <div class="f"><label>검색</label><input class="inp" id="c-q" value="${esc(st._d&&st._d.q!=null?st._d.q:st.q)}" placeholder="S/N, ICCID, 차량번호, CTN, 메모"></div>
  <div class="f"><label>장착상태</label><select class="sel" id="c-inst">${opt("","전체",st.inst)}${["장착대기","장착완료","사용시작","탈거완료","-"].map(s=>opt(s,s,st.inst)).join("")}</select></div>
  <div class="f"><label>등록구분</label><select class="sel" id="c-src">${opt("","전체",st.src)}${["수기","엑셀","SWING"].map(s=>opt(s,s,st.src)).join("")}</select></div>
- <div class="f"><label>기간</label><div class="row"><select class="sel" id="c-basis">${opt("open","개통일자",st.basis)}${opt("cancel","해지일자",st.basis)}</select><input class="inp" type="date" id="c-from" value="${st.from}"> ~ <input class="inp" type="date" id="c-to" value="${st.to}"></div></div>
+ <div class="f"><label>기간</label><div class="row"><select class="sel" id="c-basis">${opt("open","개통일자",st.basis)}${opt("cancel","해지일자",st.basis)}</select><input class="inp" type="date" id="c-from" value="${st.from}"> ~ <input class="inp" type="date" id="c-to" value="${st.to}"></div>${st.q&&(st.from||st.to)?'<span class="hint">검색어 우선 · 기간 미적용</span>':""}</div>
+ <div class="f"><label>&nbsp;</label><button class="btn pri" type="button" id="c-go">🔍 검색</button></div>
  <span style="flex:1"></span><div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri" type="button" data-act="usimNew">+ 수기 등록</button><button class="btn" type="button" data-act="usimTpl">양식 다운로드</button><button class="btn" type="button" data-act="usimUp">엑셀(CSV) 업로드</button><button class="btn" type="button" data-act="csvUsim">엑셀(CSV)</button></div></div>
  <div class="tabs">${[["","전체"],["개통","개통"],["개통신청 중","개통신청 중"],["미개통","미개통"],["해지","해지"]].map(([k,t])=>`<button type="button" class="${st.stat===k?"on":""}" data-ustat="${k}">${t}<span class="n">${num(cnt[k]||0)}</span></button>`).join("")}</div>
  <div class="selbar"><span>조회 <b>${num(list.length)}</b>건 · 선택 <b>${num(st.sel.size)}</b>건</span>${HOST?`<span class="hint" style="margin-left:12px">🔗 [SWING]개통단말리스트 연동 ${SWL===null?"불러오는 중…":num(SWL.length)+"건 (수기·엑셀에 같은 S/N·CTN이 있으면 수기·엑셀 우선)"}</span>`:""}<span style="flex:1"></span><button class="btn sm" type="button" data-act="usimCancel" ${selOpen?"":"disabled"}>해지 등록${selOpen?" ("+selOpen+")":""}</button><button class="btn sm" type="button" data-act="usimReopen" ${selCan?"":"disabled"}>해지 취소 (개통 복원)${selCan?" ("+selCan+")":""}</button></div>
@@ -978,7 +979,7 @@ function usimForm(ctn){const u=ctn?S.usim.find(x=>x.ctn===ctn):null,e=u||{open:T
   else{const o=Object.assign({mb:"",upd:"",last:"",src:"수기"},v);uHist(o,"수기 등록",(v.cancel?"해지 상태로 등록 · 해지일자 "+v.cancel:"개통일자 "+v.open)+(v.sn?" · S/N "+v.sn:""));S.usim.push(o);toast(o.ctn+" 회선을 등록했습니다.")}
   save();closeAll();render()})]);
  $("#uf-stat").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;$$("#uf-stat button").forEach(x=>x.classList.toggle("on",x===b));$("#uf-canw").hidden=b.dataset.v!=="해지"})}
-AFTER.comm=()=>{const st=ST.comm;const sz=$("#c-size");sz&&sz.addEventListener("change",()=>{st.size=Number(sz.value);st.page=1;render()});const b=(id,k,ev)=>{const e=$(id);e&&e.addEventListener(ev||"change",()=>{st[k]=e.value;st.page=1;render();if(ev==="input"){const n=$(id);n.focus();n.setSelectionRange(n.value.length,n.value.length)}})};b("#c-q","q","input");b("#c-inst","inst");b("#c-src","src");b("#c-basis","basis");b("#c-from","from");b("#c-to","to")};
+AFTER.comm=()=>{const st=ST.comm;const sz=$("#c-size");sz&&sz.addEventListener("change",()=>{st.size=Number(sz.value);st.page=1;render()});const b=(id,k,ev)=>{const e=$(id);e&&e.addEventListener(ev||"change",()=>{st[k]=e.value;st.page=1;render();if(ev==="input"){const n=$(id);n.focus();n.setSelectionRange(n.value.length,n.value.length)}})};b("#c-inst","inst");b("#c-src","src");{const e=$("#c-q");if(e){e.addEventListener("input",()=>{(st._d=st._d||{}).q=e.value});e.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();$("#c-go").click()}})}}["basis","from","to"].forEach(k=>{const e=$("#c-"+k);e&&e.addEventListener("change",()=>{(st._d=st._d||{})[k]=e.value})});{const g=$("#c-go");g&&g.addEventListener("click",()=>{const d=st._d||{};st.q=String(d.q!=null?d.q:$("#c-q").value).trim();["basis","from","to"].forEach(k=>{if(d[k]!=null)st[k]=d[k]});st._d=null;st.page=1;render()})}};
 const USIM_COLS=[["open","개통일"],["ctn","통신번호(CTN)"],["iccid","USIM일련번호(ICCID)"],["plan","요금제"],["months","약정개월수"],["mb","데이터사용량(MB)"],["upd","데이터업데이트날짜"],["cancel","해지일"],["sn","시리얼번호"],["last","최종통신시각"]];
 function parseCsv(t){const rows=[];let row=[],f="",q=false;t=t.replace(/^﻿/,"");for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}else f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
 function importUsim(text){const rows=parseCsv(text);if(rows.length<2){toast("데이터 행이 없습니다.");return}const head=rows[0].map(h=>h.trim());const idx=USIM_COLS.map(([k,l])=>head.indexOf(l));

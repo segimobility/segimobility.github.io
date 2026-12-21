@@ -41,6 +41,23 @@ button,input,select,textarea{font:inherit}
 .brand{padding:18px 18px 14px;border-bottom:1px solid #22304b}
 .brand b{display:block;color:#fff;font-size:16px}
 .brand span{font-size:11.5px;color:#7f8ba3}
+.brand{display:flex;align-items:flex-start;gap:8px}
+.brand .btxt{flex:1;min-width:0}
+.brand .bico{display:none;color:#fff;font-size:20px;line-height:1}
+#pinSide{background:none;border:1px solid #33425f;border-radius:6px;cursor:pointer;font-size:12px;padding:2px 5px;opacity:.55;filter:grayscale(1)}
+#pinSide:hover{opacity:1}
+.app:not(.auto) #pinSide{opacity:1;filter:none;border-color:#6ea8ff}
+/* 왼쪽 메뉴 자동 숨김: 평소에는 아이콘만, 마우스를 올리면 펼쳐짐 */
+.app.auto{grid-template-columns:64px 1fr}
+.app.auto .pane{grid-column:2}
+.app.auto .side{position:fixed;left:0;top:0;bottom:0;width:64px;z-index:45;overflow:hidden;transition:width .15s ease .3s,box-shadow .15s ease .3s}
+.app.auto .side:hover,.app.auto .side.open{width:260px;box-shadow:8px 0 28px rgba(0,0,0,.3);transition-delay:0s}
+.app.auto .side:not(:hover):not(.open) .btxt,.app.auto .side:not(:hover):not(.open) #pinSide,.app.auto .side:not(:hover):not(.open) .cat-body,.app.auto .side:not(:hover):not(.open) .cn,.app.auto .side:not(:hover):not(.open) .car,.app.auto .side:not(:hover):not(.open) .me .who,.app.auto .side:not(:hover):not(.open) .me button,.app.auto .side:not(:hover):not(.open) .sync{display:none}
+.app.auto .side:not(:hover):not(.open) .bico{display:block}
+.app.auto .side:not(:hover):not(.open) .brand{padding:18px 0 14px;justify-content:center}
+.app.auto .side:not(:hover):not(.open) .cat{justify-content:center;padding:10px 0;margin:8px 10px 2px}
+.app.auto .side:not(:hover):not(.open) .side-foot{padding:12px 0;display:flex;justify-content:center}
+.app.auto .side .cat,.app.auto .side .nav li{white-space:nowrap}
 .side-scroll{flex:1;overflow:auto;padding:4px 0 10px}
 .cat{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:8px 8px 2px;border-radius:8px;background:var(--side2);color:#fff;font-weight:700;font-size:13px;cursor:pointer;user-select:none}
 .cat:hover{background:#22324f}
