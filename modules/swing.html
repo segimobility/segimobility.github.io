@@ -368,7 +368,7 @@ function dropZone(el,input,onFile){
 function renderNav(){
   const cnt={}; S.rows.forEach(r=>cnt[r.g]=(cnt[r.g]||0)+1);
   $('#navGroups').innerHTML=S.groups.map(g=>`<li data-g="${esc(g.id)}" class="${UI.view==='group'&&UI.gid===g.id?'on':''}"><span class="nm">${esc(g.name)}</span>${g.view?'<span class="tag-view">VIEW</span>':''}<span class="ct">${(cnt[g.id]||0).toLocaleString()}</span></li>`).join('');
-  $$('#navGroups li').forEach(li=>li.onclick=()=>{UI.view='group';UI.gid=li.dataset.g;UI.page=1;UI.sel.clear();UI.filter='all';UI.q='';UI._d=null;UI.plan='';UI.pur='';UI.dev='';UI.fromSearch=false;render();});
+  $$('#navGroups li').forEach(li=>li.onclick=()=>{UI.view='group';UI.gid=li.dataset.g;UI.page=1;UI.sel.clear();UI.filter='all';UI.q='';UI._d=null;UI.plan='';UI.pur='';UI.dev='';UI.onlySel=false;UI.fromSearch=false;render();});
   $$('#navSet li').forEach(li=>{li.classList.toggle('on',UI.view==='set'&&UI.set===li.dataset.set);li.onclick=()=>{UI.view='set';UI.set=li.dataset.set;render();};});
   if(SWHOST){ try{ SWHOST.nav({view:UI.view,gid:UI.gid,set:UI.set,groups:S.groups.map(g=>({id:g.id,name:g.name,view:!!g.view,count:cnt[g.id]||0}))}); }catch(e){} }
 }
@@ -377,7 +377,7 @@ function render(){renderNav(); $('#navDash').classList.toggle('on',UI.view==='da
 /* ---------------- render: group list ---------------- */
 function groupRows(gid){return S.rows.filter(r=>r.g===gid)}
 function dateKey(v){v=String(v??'').trim(); const m=v.match(/^(\d{2}|\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/); return m?`${m[1].length===2?'20'+m[1]:m[1]}-${pad(m[2])}-${pad(m[3])}`:'';}
-function filtered(){ return applyFilters(groupRows(grp(UI.gid).id),UI); }
+function filtered(){ let rs=applyFilters(groupRows(grp(UI.gid).id),UI); if(UI.onlySel&&UI.sel.size) rs=rs.filter(r=>UI.sel.has(r.id)); return rs; }
 function applyFilters(rs,o){
   if(o.filter==='open') rs=rs.filter(isOpen);
   else if(o.filter==='closed') rs=rs.filter(r=>!isOpen(r));
@@ -465,7 +465,8 @@ function renderGroupInner(){
       </div><div class="sgo">${searchGo(UI,'g')}</div>
       </div>
       <div class="toolbar sres">
-        <span>조회 <b>${rs.length.toLocaleString()}</b>건</span>
+        <span>조회 <b>${rs.length.toLocaleString()}</b>건</span>${UI.sel.size||UI.onlySel?`<button class="btn sm ${UI.onlySel?'pri':''}" id="bOnlySel" title="순차 선택 등으로 고른 행만 목록에 표시">${UI.onlySel?'전체 보기':`선택 행만 보기 (${UI.sel.size.toLocaleString()})`}</button>`:''}
+        ${!v?`<button class="btn sm" id="bBxT" title="선택한 행(없으면 현재 조회 목록)의 현재 값으로 양식을 만듭니다">⬇ 일괄수정 양식</button><button class="btn sm" id="bBxU" title="양식에서 고친 값을 Serial_Number 기준으로 반영">⬆ 일괄수정 업로드</button>`:''}
         <span class="sp"></span>
         ${!v?`<span class="selinfo">${UI.sel.size?UI.sel.size.toLocaleString()+'건 선택':''}</span>
         ${UI.sel.size?`<button class="btn sm" id="bSelClear">선택 해제</button>${[...UI.sel].some(id=>{const r=S.rows.find(x=>x.id===id);return r&&r.req&&!isOpen(r);})?'<button class="btn sm" id="bReqCancel" style="color:var(--pri);border-color:var(--pri-100)">개통신청 해지</button>':''}<button class="btn sm pri" id="bBulk">✎ 일괄 수정</button><button class="btn sm dark" id="bMove">⇄ 단말 이동</button><button class="btn sm red" id="bDel">선택 삭제</button>`:''}
@@ -504,11 +505,12 @@ function renderGroupInner(){
     $$('.ck1').forEach(c=>c.onclick=e=>{e.stopPropagation();const id=+c.closest('tr').dataset.id;c.checked?UI.sel.add(id):UI.sel.delete(id);renderGroup(true);});
     if($('#bReqAll')) $('#bReqAll').onclick=()=>cancelReq(rs.filter(r=>r.req&&!isOpen(r)),g);
     $('#rsGo').onclick=()=>{ UI.rsStart=$('#rsStart').value.trim(); UI.rsN=+$('#rsN').value||0; UI.rsMode=$('#rsMode').value; const r=pickRange(rs,UI.rsStart,UI.rsN,UI.rsMode); if(!r) return; if(!r.picked.length){ toast(`시작 Serial 이후에 '${RS_MODES[UI.rsMode]}' 단말이 없습니다`); return; }
-      UI.sel.clear(); r.picked.forEach(x=>UI.sel.add(x.id)); renderGroup(true);
+      UI.sel.clear(); r.picked.forEach(x=>UI.sel.add(x.id));
+      { const all=filtered(); const idx=all.findIndex(x=>x.id===r.picked[0].id); const sz=UI.size||Math.max(all.length,1); if(idx>=0) UI.page=Math.floor(idx/sz)+1; UI.flashIds=new Set(r.picked.map(x=>x.id)); UI.flashFirst=r.picked[0].id; } renderGroup();
       toast(`${r.picked.length.toLocaleString()}건 선택 (${r.picked[0]?.Serial_Number||''} ~ ${r.picked[r.picked.length-1]?.Serial_Number||''})${r.skipped?` · ${RS_MODES[UI.rsMode]} 아닌 단말 ${r.skipped}건 건너뜀`:''}${r.picked.length<UI.rsN?` · 해당 단말이 ${r.picked.length}건뿐입니다`:''}`,4000); };
     $('#rsStart').onkeydown=$('#rsN').onkeydown=e=>{if(e.key==='Enter')$('#rsGo').click();};
     $('#bSelAll').onclick=()=>{rs.filter(r=>!isOpen(r)).forEach(r=>UI.sel.add(r.id));renderGroup(true);};
-    if($('#bSelClear')) $('#bSelClear').onclick=()=>{UI.sel.clear();renderGroup(true);};
+    if($('#bSelClear')) $('#bSelClear').onclick=()=>{UI.sel.clear();UI.onlySel=false;renderGroup(true);};
     if($('#bMove')) $('#bMove').onclick=()=>openMove(g);
     if($('#bBulk')) $('#bBulk').onclick=()=>openBulkEdit(g);
     if($('#bReqCancel')) $('#bReqCancel').onclick=()=>cancelReq([...UI.sel].map(id=>S.rows.find(x=>x.id===id)).filter(r=>r&&r.req&&!isOpen(r)),g);
@@ -522,7 +524,69 @@ function renderGroupInner(){
   $$('.grid tbody tr').forEach(tr=>tr.ondblclick=()=>openEdit(+tr.dataset.id));
   $('#bExp').onclick=()=>exportList(rs,g);
   if($('#bBackSearch')) $('#bBackSearch').onclick=()=>{UI.fromSearch=false;UI.view='search';render();};
+  if(UI.flashIds){ const ids=UI.flashIds, first=UI.flashFirst; UI.flashIds=null; UI.flashFirst=null; const trs=[...main.querySelectorAll('.grid tbody tr')].filter(t=>ids.has(+t.dataset.id)); trs.forEach(t=>t.classList.add('flash')); const f=main.querySelector(`tr[data-id="${first}"]`)||trs[0]; if(f) f.scrollIntoView({block:'center'}); setTimeout(()=>trs.forEach(t=>t.classList.remove('flash')),3000); }
+  if($('#bOnlySel')) $('#bOnlySel').onclick=()=>{ UI.onlySel=!UI.onlySel; UI.page=1; renderGroup(); };
+  if($('#bBxT')) $('#bBxT').onclick=()=>bulkXlsTemplate(g,rs);
+  if($('#bBxU')) $('#bBxU').onclick=()=>bulkXlsUpload(g);
   if(UI.flash){ const tr=main.querySelector(`tr[data-id="${UI.flash}"]`); UI.flash=null; if(tr){ tr.classList.add('flash'); tr.scrollIntoView({block:'center'}); setTimeout(()=>tr.classList.remove('flash'),2500); } }
+}
+/* ---------------- 일괄수정 엑셀 (양식 다운로드 · 업로드) ---------------- */
+const BX_FIELDS=()=>['Serial_Number'].concat(BULK_FIELDS().filter(f=>f!=='Serial_Number'));
+function bulkXlsTemplate(g,rs){
+  const sel=rs.filter(r=>UI.sel.has(r.id)); const list=sel.length?sel:rs;
+  if(!list.length){ toast('양식에 담을 단말이 없습니다. 검색 조건(기간 등)을 확인하세요.'); return; }
+  const F=BX_FIELDS(); const aoa=[F].concat(list.map(r=>F.map(f=>String(r[f]??''))));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  Object.keys(ws).forEach(k=>{ if(k[0]!=='!'&&ws[k]){ ws[k].t='s'; ws[k].v=String(ws[k].v); } }); // 앞자리 0 유지 (모두 텍스트)
+  ws['!cols']=F.map(f=>({wch:Math.max(10,Math.min(28,f.length*2+4))}));
+  const guide=[['일괄수정 양식 사용 방법'],[''],['1. 첫 번째 시트에서 바꿀 값을 고칩니다. 첫 줄(항목명)은 지우거나 바꾸지 마세요.'],['2. Serial_Number는 단말을 찾는 기준이라 수정되지 않습니다.'],['3. 빈 칸은 빈 값으로 덮어씁니다. 바꾸지 않을 항목은 열을 통째로 지워도 됩니다(없는 열은 그대로 유지).'],['4. 날짜는 YYYY-MM-DD로 입력합니다 (예: 2026-12-22).'],['5. [⬆ 일괄수정 업로드]로 올리면 변경 내역을 확인한 뒤 반영합니다. 반영 후에도 설정 › 업로드 이력에서 취소(이전 값 복원)할 수 있습니다.'],[''],['메뉴',g.name],['단말 수',String(list.length)],['기준',sel.length?'선택한 행':'현재 조회 목록'],['만든 시각',now()]];
+  const ws2=XLSX.utils.aoa_to_sheet(guide); ws2['!cols']=[{wch:14},{wch:90}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'일괄수정'); XLSX.utils.book_append_sheet(wb,ws2,'안내');
+  XLSX.writeFile(wb,`일괄수정양식_${g.name}_${list.length}건_${today()}.xlsx`);
+  toast(`일괄수정 양식 ${list.length.toLocaleString()}건 (${sel.length?'선택한 행':'현재 조회 목록'})`);
+}
+function bulkXlsUpload(g){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.xls,.csv';
+  inp.onchange=()=>{ const f=inp.files[0]; if(!f) return; const fr=new FileReader();
+    fr.onload=()=>{ try{ bulkXlsPlan(g,f.name,XLSX.read(new Uint8Array(fr.result),{type:'array',cellDates:true})); }catch(e){ alert('엑셀을 읽을 수 없습니다: '+e.message); } };
+    fr.readAsArrayBuffer(f); };
+  inp.click();
+}
+function bulkXlsPlan(g,fileName,wb){
+  const sn=wb.SheetNames.includes('일괄수정')?'일괄수정':wb.SheetNames[0]; const aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
+  const norm=x=>String(x??'').replace(/\s+/g,'').toLowerCase(); const EDIT=BX_FIELDS();
+  let hr=-1; for(let i=0;i<Math.min(aoa.length,10);i++){ if(aoa[i].some(c=>norm(c)==='serial_number'||norm(c)==='serialnumber')){hr=i;break;} }
+  if(hr<0){ alert('Serial_Number 열을 찾을 수 없습니다. [⬇ 일괄수정 양식]으로 받은 파일을 사용하세요.'); return; }
+  const cols=[], ignored=[]; let snCol=-1;
+  aoa[hr].forEach((h,ci)=>{ const t=String(h??'').trim(); if(!t) return; const f=EDIT.find(x=>norm(x)===norm(t)); if(!f){ ignored.push(t); return; } if(f==='Serial_Number') snCol=ci; else cols.push({f,ci}); });
+  const key=v=>String(v??'').toUpperCase().replace(/\s+/g,'');
+  const rowsG=groupRows(g.id), idx=new Map(), dup=new Set();
+  rowsG.forEach(r=>{ const k=key(r.Serial_Number); if(!k) return; if(idx.has(k)) dup.add(k); else idx.set(k,r); });
+  const info=(r,i,msg,serial)=>({sheet:sn,row:i+1,g:g.name,serial:serial??(r?r.Serial_Number:''),swing:r?r['SWING DB']||'':'',iccid:r?r.ICCID||'':'',model:r?r['단말기명']||'':'',msg});
+  const changes=[], skip=[], same=[], seen=new Set();
+  for(let i=hr+1;i<aoa.length;i++){ const row=aoa[i]; if(!row||row.every(c=>String(c??'').trim()==='')) continue;
+    const raw=String(row[snCol]??'').trim(), k=key(raw);
+    if(!k){ skip.push(info(null,i,'Serial_Number 없음','')); continue; }
+    if(seen.has(k)){ skip.push(info(null,i,'파일 안에 같은 Serial이 또 있음',raw)); continue; } seen.add(k);
+    if(dup.has(k)){ skip.push(info(idx.get(k),i,`'${g.name}' 메뉴에 같은 Serial이 여러 건 — 반영 안 함`,raw)); continue; }
+    const r=idx.get(k); if(!r){ skip.push(info(null,i,`'${g.name}' 메뉴에 없는 Serial`,raw)); continue; }
+    const diff=[]; cols.forEach(({f,ci})=>{ let nv=normCell(f,row[ci]); if(f==='요금제'&&nv) nv=canonPlan(nv); const ov=String(r[f]??''); if(nv!==ov) diff.push({f,ov,nv}); });
+    if(diff.length) changes.push({r,i,diff}); else same.push(info(r,i,'변경 없음'));
+  }
+  const nItems=changes.reduce((a,c)=>a+c.diff.length,0);
+  const rowsHtml=changes.slice(0,500).map(c=>c.diff.map((d,j)=>`<tr>${j?'<td></td>':`<td rowspan="1" class="mono">${esc(c.r.Serial_Number)}</td>`}<td>${esc(d.f)}</td><td class="dim">${esc(d.ov||'(빈 값)')}</td><td>→</td><td><b>${esc(d.nv||'(빈 값)')}</b></td></tr>`).join('')).join('');
+  openModal({title:`일괄수정 업로드 — ${esc(fileName)}`,cls:'wide',body:`
+    <div class="stat"><div class="p">변경 단말<b>${changes.length.toLocaleString()}</b></div><div class="g">변경 항목<b>${nItems.toLocaleString()}</b></div><div>변경 없음<b>${same.length.toLocaleString()}</b></div><div class="w">제외<b>${skip.length.toLocaleString()}</b></div></div>
+    <div class="hint" style="margin:8px 0">메뉴 <b>${esc(g.name)}</b> · 기준 Serial_Number · 반영 열: ${cols.length?cols.map(c=>esc(c.f)).join(', '):'(없음)'}${ignored.length?` · <span style="color:#c2680c">모르는 열 무시: ${ignored.map(esc).join(', ')}</span>`:''} · 빈 칸은 빈 값으로 덮어씁니다.</div>
+    ${skip.length?`<details style="margin-bottom:8px"><summary>제외 ${skip.length.toLocaleString()}건 보기</summary><div class="mini-wrap" style="max-height:160px"><table class="mini"><thead><tr><th>행</th><th>Serial_Number</th><th>사유</th></tr></thead><tbody>${skip.slice(0,500).map(x=>`<tr><td>${x.row}</td><td>${esc(x.serial)}</td><td>${esc(x.msg)}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+    <div class="mini-wrap" style="max-height:380px">${changes.length?`<table class="mini"><thead><tr><th>Serial_Number</th><th>항목</th><th>기존</th><th></th><th>변경</th></tr></thead><tbody>${rowsHtml}</tbody></table>${changes.length>500?`<div class="hint">처음 500건만 표시 · 전체 ${changes.length.toLocaleString()}건 반영</div>`:''}`:'<div class="empty" style="padding:20px">바뀌는 값이 없습니다</div>'}</div>`,
+    foot:`<button class="btn" data-close>취소</button><button class="btn pri" id="bxApply" ${changes.length?'':'disabled'}>반영 (${changes.length.toLocaleString()}건)</button>`,
+    onMount(m){ $('#bxApply',m).onclick=()=>{
+      const T=now(); const B={id:'U'+Date.now(),t:T,file:fileName+' (일괄수정)',key:'Serial_Number · 일괄수정',groups:[g.id],add:[],upd:[],skip,bad:[],addIds:[],prev:[]};
+      changes.forEach(c=>{ const before={'수정일시':c.r['수정일시']||''}; c.diff.forEach(d=>{before[d.f]=c.r[d.f]??''; c.r[d.f]=d.nv;}); if(c.diff.some(d=>d.f==='용도')&&c.r['용도']) addPurpose(c.r['용도']); touch(c.r,T); B.prev.push({id:c.r.id,before}); B.upd.push(info(c.r,c.i,c.diff.map(d=>`${d.f}: ${d.ov||'(빈 값)'} → ${d.nv||'(빈 값)'}`).join(' · '))); });
+      S.uploads=S.uploads||[]; S.uploads.unshift(B); if(S.uploads.length>100) S.uploads.length=100;
+      log('일괄수정 업로드',`${g.name} · ${fileName} · 변경 ${changes.length}건(${nItems}항목) · 제외 ${skip.length}건`); save(); closeModal(); render(); showUploadResult(B);
+    }; }});
 }
 /* ---------------- render: 단말개통 통합검색 (모든 메뉴의 단말을 한 번에) ---------------- */
 function renderSearch(){
