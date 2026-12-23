@@ -468,7 +468,7 @@ function renderGroupInner(){
         <span>조회 <b>${rs.length.toLocaleString()}</b>건</span>${UI.sel.size||UI.onlySel?`<button class="btn sm ${UI.onlySel?'pri':''}" id="bOnlySel" title="순차 선택 등으로 고른 행만 목록에 표시">${UI.onlySel?'전체 보기':`선택 행만 보기 (${UI.sel.size.toLocaleString()})`}</button>`:''}
         <span class="sp"></span>
         ${!v?`<span class="selinfo">${UI.sel.size?UI.sel.size.toLocaleString()+'건 선택':''}</span>
-        ${UI.sel.size?`<button class="btn sm" id="bSelClear">선택 해제</button>${[...UI.sel].some(id=>{const r=S.rows.find(x=>x.id===id);return r&&r.req&&!isOpen(r);})?'<button class="btn sm" id="bReqCancel" style="color:var(--pri);border-color:var(--pri-100)">개통신청 해지</button>':''}<button class="btn sm pri" id="bBulk">✎ 일괄 수정</button><button class="btn sm dark" id="bMove">⇄ 단말 이동</button><button class="btn sm red" id="bDel">선택 삭제</button>`:'<button class="btn sm pri" id="bBulk" title="직접 입력(선택 단말) 또는 엑셀 업로드로 일괄 수정">✎ 일괄 수정</button>'}
+        ${UI.sel.size?`<button class="btn sm" id="bSelClear">선택 해제</button>${[...UI.sel].some(id=>{const r=S.rows.find(x=>x.id===id);return r&&r.req&&!isOpen(r);})?'<button class="btn sm" id="bReqCancel" style="color:var(--pri);border-color:var(--pri-100)">개통신청 해지</button>':''}<button class="btn sm pri" id="bBulk">✎ 일괄 수정</button><button class="btn sm dark" id="bMove">⇄ 단말 이동</button><button class="btn sm red" id="bDel">선택 삭제</button>`:'<button class="btn sm pri" id="bBulk" disabled title="목록에서 단말을 체크하면 활성화됩니다">✎ 일괄 수정</button>'}
         <span style="display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:2px 6px;background:#fff" title="시작 Serial부터 선택한 구분(전체/개통/미개통/개통신청 중)의 단말을 Serial 순서대로 선택">
           <select class="inp" id="rsMode" style="border:0;padding:4px 2px" title="순차 선택 대상">${Object.entries(RS_MODES).map(([k,v])=>`<option value="${k}" ${(UI.rsMode||'all')===k?'selected':''}>${v}</option>`).join('')}</select>
           <input class="inp" id="rsStart" placeholder="시작 Serial_Number" value="${esc(UI.rsStart||'')}" style="border:0;width:150px;padding:4px 2px"> +
@@ -661,6 +661,7 @@ const BULK_FIELDS=()=>VIEW_FIELDS.filter(f=>!['USIM카드','USIM일련번호'].i
 const SEQ_FIELDS=['Serial_Number','SWING DB','ICCID','서비스번호','차량번호','계약번호','IMEI','BLE MAC']; // 단말마다 다른 값 → 순차 적용 가능
 function openBulkEdit(g){
   const rsAll=filtered(); const list=rsAll.filter(r=>UI.sel.has(r.id)); // 현재 리스트 순서
+  if(!list.length){toast('수정할 단말을 체크하세요');return;}
   const cur=f=>{const c={}; list.forEach(r=>{const v=r[f]||'(빈 값)'; c[v]=(c[v]||0)+1;}); const e=Object.entries(c).sort((a,b)=>b[1]-a[1]); return e.slice(0,4).map(([v,n])=>`${esc(v)} <b>${n.toLocaleString()}</b>`).join(' · ')+(e.length>4?` 외 ${e.length-4}종`:'');};
   const dl=f=>{const set=new Set(); S.rows.forEach(r=>{if(r[f])set.add(r[f]);}); return [...set].sort().slice(0,300);};
   const input=f=>{
@@ -672,13 +673,13 @@ function openBulkEdit(g){
     if(SEQ_FIELDS.includes(f)) return `<div style="display:flex;gap:6px;align-items:center"><input class="inp bv" data-f="${f}" placeholder="${f==='차량번호'?'예: 오토바이01':'입력'}" style="flex:1"><label class="chk" style="margin:0;white-space:nowrap" title="시작 값부터 끝 숫자를 1씩 증가"><input type="checkbox" class="bseq" data-f="${f}" ${f==='차량번호'?'checked':''}> 순차</label></div>`;
     return `<input class="inp bv" data-f="${f}" list="dl_${f}" placeholder="입력 (비우면 빈 값으로 변경)"><datalist id="dl_${f}">${dl(f).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
   };
-  const xlsN=list.length||rsAll.length;
+  const xlsN=list.length;
   openModal({title:'일괄 단말정보 수정',body:`
     <div class="seg" id="beTabs" style="margin-bottom:12px"><button data-t="input">✎ 직접 입력</button><button data-t="xls">⬆ 엑셀 업로드</button></div>
     <div id="beXls" style="display:none">
-      <div class="stat"><div class="p">${list.length?'선택 단말':'현재 조회 목록'}<b>${xlsN.toLocaleString()}</b></div><div>${esc(g.name)} · 엑셀에서 단말별로 다른 값을 한 번에 고칩니다 (기준: Serial_Number)</div></div>
+      <div class="stat"><div class="p">선택 단말<b>${xlsN.toLocaleString()}</b></div><div>${esc(g.name)} · 엑셀에서 단말별로 다른 값을 한 번에 고칩니다 (기준: Serial_Number)</div></div>
       <div class="card" style="padding:14px 16px;margin:10px 0;border:1px solid var(--line);border-radius:10px">
-        <div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>① 양식 다운로드</b><div class="hint">${list.length?`선택한 단말 ${list.length.toLocaleString()}건`:`선택한 단말이 없어 현재 조회 목록 ${rsAll.length.toLocaleString()}건`}의 현재 값이 들어간 양식입니다. Serial_Number + 일괄수정 항목 전체.</div></div><button class="btn" id="beTpl" ${xlsN?'':'disabled'}>⬇ 양식 다운로드</button></div></div>
+        <div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>① 양식 다운로드</b><div class="hint">선택한 단말 ${list.length.toLocaleString()}건의 현재 값이 들어간 양식입니다. Serial_Number + 일괄수정 항목 전체.</div></div><button class="btn" id="beTpl" ${xlsN?'':'disabled'}>⬇ 양식 다운로드</button></div></div>
       <div class="card" style="padding:14px 16px;margin:10px 0;border:1px solid var(--line);border-radius:10px">
         <div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>② 고친 파일 업로드</b><div class="hint">Serial_Number로 이 메뉴의 단말을 찾아 반영합니다. <b>빈 칸은 빈 값으로 덮어쓰고</b>, 양식에서 지운 열은 그대로 둡니다. 반영 전에 변경 내역(기존 → 변경)을 확인합니다.</div></div><button class="btn pri" id="beUp">⬆ 파일 선택</button></div></div>
       <div class="hint">반영한 내역은 설정 › 업로드 이력에 남고, 업로드 취소로 이전 값으로 되돌릴 수 있습니다.</div>
@@ -694,8 +695,8 @@ function openBulkEdit(g){
     foot:`<span class="note" id="bNote">변경할 항목을 체크하세요</span><button class="btn" data-close>취소</button><button class="btn pri" id="bGo" disabled>일괄 수정</button>`,
     onMount(m){
       const tab=t=>{ $$('#beTabs button',m).forEach(b=>b.classList.toggle('on',b.dataset.t===t)); $('#beXls',m).style.display=t==='xls'?'':'none'; $('#beInput',m).style.display=t==='input'?'':'none'; $('#bGo',m).style.display=$('#bNote',m).style.display=t==='input'&&list.length?'':'none'; };
-      $$('#beTabs button',m).forEach(b=>b.onclick=()=>tab(b.dataset.t)); tab(list.length?'input':'xls');
-      $('#beTpl',m).onclick=()=>bulkXlsTemplate(g,rsAll);
+      $$('#beTabs button',m).forEach(b=>b.onclick=()=>tab(b.dataset.t)); tab('input');
+      $('#beTpl',m).onclick=()=>bulkXlsTemplate(g,list);
       $('#beUp',m).onclick=()=>bulkXlsUpload(g);
       const sync=()=>{const fs=$$('.bc:checked',m).map(c=>c.dataset.f); $$('tr[data-f]',m).forEach(tr=>tr.style.background=fs.includes(tr.dataset.f)?'var(--pri-50)':'');
         $('#bNote',m).innerHTML=fs.length?`<b style="color:var(--pri)">${fs.join(', ')}</b> → ${list.length.toLocaleString()}건 수정`:'변경할 항목을 체크하세요'; $('#bGo',m).disabled=!fs.length;};
