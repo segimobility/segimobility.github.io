@@ -290,6 +290,7 @@ function expireOf(dev){
 }
 function partyOf(dev){
   var ps=S.settings.parties;
+  if(dev.partyId){ for(var j=0;j<ps.length;j++) if(ps[j].id===dev.partyId) return ps[j]; }
   for(var i=0;i<ps.length;i++) if(+ps[i].months===+dev.months) return ps[i];
   return null;
 }
@@ -683,7 +684,8 @@ function renderList(m){
      sel('fSortDir',[['1','오름차순 ▲'],['-1','내림차순 ▼']],String(view.sortDir))+'</span></div>'+
    '</div></div><div class="sgo"><button class="btn primary" id="fGo">🔍 검색</button><div class="shint">'+(view.qd!=null&&view.qd!==view.q?'<span style="color:#c2680c">조건 변경됨 — [검색]을 누르세요</span>':'')+'</div></div></div>'+
    '<div class="sres"><span>조회 <b>'+list.length+'</b>건</span><span class="grow"></span><button class="btn sm ghost" id="fReset">초기화</button></div>'+
-   '<div class="bulk '+(selCount?'show':'')+'"><b>'+selCount+'건 선택</b> <input type="date" id="bulkDate" value="'+defaultBillDate()+'"> <button class="btn sm primary" id="bulkSet">청구일 지정</button> <button class="btn sm" id="bulkClear">청구 해제</button> <button class="btn sm danger" id="bulkEx">청구 제외</button> <span class="grow"></span><button class="btn sm danger" id="bulkDel">선택 단말 삭제</button> <button class="btn sm ghost" id="bulkNone">선택 해제</button></div>'+
+   (unassigned&&view.party!=='__none'?'<div class="alert warn" style="display:flex;align-items:center;gap:10px">청구처가 지정되지 않은 단말이 <b>'+unassigned+'대</b> 있습니다. 청구처가 없으면 청구서에 포함되지 않습니다.<span class="grow"></span><button class="btn sm" id="unaShow">미지정만 보기</button></div>':'')+
+   '<div class="bulk '+(selCount?'show':'')+'"><b>'+selCount+'건 선택</b> <input type="date" id="bulkDate" value="'+defaultBillDate()+'"> <button class="btn sm primary" id="bulkSet">청구일 지정</button> <button class="btn sm" id="bulkClear">청구 해제</button> <button class="btn sm" id="bulkParty">청구처 지정</button> <button class="btn sm danger" id="bulkEx">청구 제외</button> <span class="grow"></span><button class="btn sm danger" id="bulkDel">선택 단말 삭제</button> <button class="btn sm ghost" id="bulkNone">선택 해제</button></div>'+
    '<div class="tbl-wrap"><table class="tbl list"><thead><tr><th><input type="checkbox" id="chkAll"></th><th class="num" title="현재 목록 기준 번호">No</th>'+sortHead()+'<th></th></tr></thead><tbody>'+
    (LATEST_DT=invDates()[0], slice.map(function(d,ix){
      var p=partyOf(d), e=expireOf(d);
@@ -749,6 +751,8 @@ function renderList(m){
       log('수정','',keys.length+'건 청구일 '+dt+' 수동 지정'); view.sel={}; markDirty(); renderList(m);
     });
   };
+  $('#bulkParty').onclick=function(){ var keys=Object.keys(view.sel); if(!keys.length) return; openSetParty(keys,function(){ view.sel={}; renderList(m); }); };
+  if($('#unaShow')) $('#unaShow').onclick=function(){ view.party='__none'; view.page=1; renderList(m); };
   $('#bulkEx').onclick=function(){ var keys=Object.keys(view.sel); if(!keys.length) return; openExclude(keys,null,invDates(),function(){ view.sel={}; renderList(m); }); };
   $('#bulkClear').onclick=function(){
     var keys=Object.keys(view.sel);
@@ -760,6 +764,25 @@ function renderList(m){
 }
 function sel(id,opts,val){ return '<select id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>'; }
 var PCOL=['#2F6FDE','#E0742B','#1F9D74','#9B51C9','#C9454F','#5E7A96'];
+function setParty(d,pid){ var p=S.settings.parties.filter(function(x){return x.id===pid;})[0];
+  if(p){ if(p.months&&+p.months!==+d.months&&d.monthsOrig===undefined) d.monthsOrig=d.months; d.partyId=p.id; if(p.months) d.months=p.months; }
+  else { delete d.partyId; if(d.monthsOrig!==undefined){ d.months=d.monthsOrig; delete d.monthsOrig; } } }
+function partyOpts(withAuto){ return (withAuto?[['','계약 기간으로 자동 연결']]:[]).concat(S.settings.parties.map(function(p){return [p.id,partyLabel(p)];})); }
+function openSetParty(sns,done){
+  if(!S.settings.parties.length) return toast('등록된 청구처가 없습니다. 청구처 관리에서 먼저 등록하세요.','err');
+  var billed=S.devices.filter(function(d){return sns.indexOf(d.sn)>=0&&d.billDate;}).length;
+  modal('<h3>청구처 지정</h3><p class="muted">선택한 <b>'+sns.length+'대</b>의 청구처를 지정합니다. 지정한 청구처의 계약 기간·단가로 청구됩니다.</p>'+
+   '<div class="form-grid" style="grid-template-columns:90px 1fr;gap:10px 12px;align-items:center"><label>청구처</label><div>'+sel('spP',partyOpts(true),S.settings.parties[0].id)+'</div></div>'+
+   '<p class="small muted" style="margin-top:8px">\'계약 기간으로 자동 연결\'을 고르면 지정을 풀고 계약 기간이 같은 청구처로 연결됩니다.</p>'+
+   (billed?'<div class="alert warn" style="margin-top:8px">이 중 <b>'+billed+'대</b>는 이미 청구 등록된 단말입니다. 청구처를 바꾸면 지난 달 청구서 금액도 바뀔 수 있습니다.</div>':'')+
+   '<div class="modal-actions"><button class="btn" data-close>취소</button><button class="btn primary" id="spOk">지정</button></div>',
+  function(bg,close){ $('#spOk',bg).onclick=function(){
+    var pid=$('#spP',bg).value, p=S.settings.parties.filter(function(x){return x.id===pid;})[0], n=0, undo={updated:[]};
+    S.devices.forEach(function(d){ if(sns.indexOf(d.sn)<0) return; undo.updated.push({sn:d.sn,before:{partyId:d.partyId,months:d.months,monthsOrig:d.monthsOrig}}); setParty(d,pid); n++; });
+    log('설정','',n+'대 청구처 지정: '+(p?partyLabel(p):'계약 기간으로 자동 연결')+' · '+sns.slice(0,5).join(', ')+(sns.length>5?' 외 '+(sns.length-5)+'건':''));
+    markDirty(); close(); toast(n+'대 청구처를 '+(p?p.name:'자동 연결')+'(으)로 지정했습니다.','ok'); if(done) done();
+  }; });
+}
 function partyColor(p){ var i=S.settings.parties.indexOf(p); return PCOL[(i<0?0:i)%PCOL.length]; }
 
 function editDevice(sn){
@@ -772,15 +795,18 @@ function editDevice(sn){
    '<div class="form-grid">'+f+
    '<label>FW 버전<input data-k="fw" value="'+esc(d.fw)+'"></label>'+
    '<label>청구일<input data-k="billDate" type="date" value="'+esc(d.billDate)+'"></label>'+
+   '<label>청구처'+sel('edParty',partyOpts(true),d.partyId||'')+'</label>'+
    '</div><p class="muted small" id="edInfo"></p>'+
    '<div class="modal-actions"><button class="btn danger ghost" id="edDel">단말 삭제</button><span class="grow"></span><button class="btn" data-close>닫기</button><button class="btn primary" id="edOk">저장</button></div>',
   function(bg,close){
     function info(){
-      var tmp={billDate:$('[data-k=billDate]',bg).value,months:parseMonths($('[data-k=months]',bg).value)};
+      var tmp={billDate:$('[data-k=billDate]',bg).value,months:parseMonths($('[data-k=months]',bg).value),partyId:$('#edParty',bg).value};
+      var pp=partyOf(tmp); if(tmp.partyId&&pp&&pp.months&&!$('[data-k=months]',bg).dataset.touched){ tmp.months=pp.months; }
       var p=partyOf(tmp);
       $('#edInfo',bg).innerHTML='청구처: <b>'+esc(partyLabel(p))+'</b> · 만료일자: <b>'+(expireOf(tmp)||'-')+'</b>'+(d.billFile?' · 청구 출처: '+esc(d.billFile):'');
     }
-    info(); $$('input',bg).forEach(function(i){i.oninput=info;});
+    info(); $$('input',bg).forEach(function(i){i.oninput=function(){ if(i.dataset.k==='months') i.dataset.touched='1'; info(); };});
+    $('#edParty',bg).onchange=function(){ var pp=S.settings.parties.filter(function(x){return x.id===$('#edParty',bg).value;})[0]; if(pp&&pp.months) $('[data-k=months]',bg).value=monthsLabel(pp.months); info(); };
     $('#edOk',bg).onclick=function(){
       var miss=[];
       $$('input[data-k]',bg).forEach(function(i){
@@ -792,6 +818,7 @@ function editDevice(sn){
         d[k]=v;
       });
       if(miss.length){ toast('필수값 확인: '+miss.join(', '),'err'); return; }
+      var np=$('#edParty',bg).value; if(np) d.partyId=np; else delete d.partyId;
       log('수정','',d.sn+' 정보 수정'); markDirty(); close(); renderMain();
     };
     $('#edDel',bg).onclick=function(){ close(); confirmBox('단말 삭제',esc(d.name)+' ('+esc(d.sn)+')을 목록에서 삭제합니다.','삭제',function(){ S.devices=S.devices.filter(function(x){return x!==d;}); delete view.sel[d.sn]; log('삭제','',d.sn+' 단말 삭제'); markDirty(); renderMain(); },true); };
@@ -834,6 +861,19 @@ function downloadShipTemplate(){
   saveFile('출고단말_업로드_양식.xlsx',xlsxBytes(wb));
 }
 
+function downloadBillTemplate(unbilled){
+  if(!window.XLSX) return toast('엑셀 라이브러리를 불러오지 못했습니다.','err');
+  var mt=S.settings.match, wb=XLSX.utils.book_new();
+  var head=[mt.billKeyCol||'DEV ID',mt.fwCol||'단말 FW 버전','단말기명','고객사','차량번호','청구처'], rows;
+  if(unbilled){
+    var list=S.devices.filter(function(d){return !d.billDate;});
+    if(!list.length) return toast('청구일이 없는 단말이 없습니다.','err');
+    rows=list.map(function(d){ return [d[mt.baseField]||d.sn,'',d.name,d.cust,d.carNo,partyLabel(partyOf(d))]; });
+  } else rows=[['MT000000001','1.0.0','AT_예시1','에이렌탈','12가3456','에이렌탈서비스 (1년)']];
+  XLSX.utils.book_append_sheet(wb,sheetOf([head].concat(rows),[18,14,16,14,12,20]),'청구단말');
+  XLSX.utils.book_append_sheet(wb,sheetOf([['작성 안내'],['· '+head[0]+': 출고단말의 '+(mt.baseField==='sn'?'Serial_Number':mt.baseField)+'와 같은 값 (필수)'],['· '+head[1]+': 비어 있으면 청구하지 않습니다'+(mt.requireFw===false?' (현재 설정: FW 없어도 청구)':'')],['· 단말기명·고객사·차량번호·청구처는 참고용이며 업로드 때 읽지 않습니다'],['· 청구일은 업로드 화면의 청구일 입력값이 적용됩니다']],[70]),'안내');
+  saveFile(unbilled?'청구단말_업로드_양식_미청구'+list.length+'건.xlsx':'청구단말_업로드_양식.xlsx',xlsxBytes(wb));
+}
 /* ---------- 탭: 출고단말 업로드 ---------- */
 function dropZone(id,label){
   return '<label class="drop" id="'+id+'"><input type="file" accept=".xlsx,.xls,.csv" hidden><div class="drop-i">⬆</div><div><b>'+label+'</b><div class="muted small">엑셀 파일을 끌어다 놓거나 클릭해서 선택 (.xlsx, .xls, .csv)</div></div></label>';
@@ -893,24 +933,31 @@ function drawShipPrev(){
     el.innerHTML='<div class="alert err"><b>'+esc(p.file)+'</b>에서 필수 컬럼을 찾지 못했습니다: '+p.missingCols.map(esc).join(', ')+'<br><span class="small">컬럼명이 다르면 <b>설정 › 출고 양식 컬럼명</b>에서 맞춰 주세요.</span></div>'; return;
   }
   var tabs=[['news','신규 등록',p.news,'ok'],['upd','정보 갱신',p.upd,'info'],['same','변경 없음',p.same,''],['err','오류(필수값)',p.err,'err'],['dup','파일 내 중복',p.dup,'err']];
+  if(p.pid===undefined) p.pid='';
+  var applyP=function(o){ if(!p.pid) return partyOf(o); return S.settings.parties.filter(function(x){return x.id===p.pid;})[0]||partyOf(o); };
   el.innerHTML='<div class="prev-h"><div><b>'+esc(p.file)+'</b> 검토 결과</div><div class="row gap"><button class="btn sm ghost" id="shipCancel">취소</button><button class="btn primary" id="shipApply" '+(p.news.length+p.upd.length?'':'disabled')+'>신규 '+p.news.length+'건 · 갱신 '+p.upd.length+'건 반영</button></div></div>'+
+   '<div class="alert" style="background:var(--acc-s);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0"><b>청구처</b>'+sel('shipParty',partyOpts(true),p.pid)+
+     '<span class="small muted">신규·갱신 단말에 적용합니다. 자동 연결은 계약 기간이 같은 청구처로 연결되며, 맞는 청구처가 없으면 미지정으로 남습니다.</span>'+
+     ((function(){ var n=p.news.concat(p.upd).filter(function(o){return !applyP(o);}).length; return n?'<span class="tag warn">청구처 미지정 '+n+'건</span>':''; })())+'</div>'+
    '<div class="chips">'+tabs.map(function(t,i){return '<button class="chip '+t[3]+(i===0?' on':'')+'" data-pt="'+t[0]+'">'+t[1]+' <b>'+t[2].length+'</b></button>';}).join('')+'</div><div id="shipTbl"></div>'+
    (p.err.length+p.dup.length?'<p class="small muted">오류·중복 행은 반영하지 않습니다. 파일을 고쳐 다시 올리세요.</p>':'');
   function draw(k){
     var arr=p[k], head='<th>행</th><th>단말기명</th><th>Serial_Number</th><th>고객사</th><th>차량번호</th><th>불출일자</th><th>계약 기간</th><th>청구처</th>'+(k==='upd'?'<th>변경 항목</th>':'')+(k==='err'||k==='dup'?'<th>사유</th>':'');
     $('#shipTbl').innerHTML='<div class="tbl-wrap short"><table class="tbl"><thead><tr>'+head+'</tr></thead><tbody>'+
-     (arr.slice(0,300).map(function(o){ return '<tr><td class="num">'+o._row+'</td><td>'+esc(o.name)+'</td><td class="mono">'+esc(o.sn)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(o.carNo)+'</td><td class="mono">'+esc(o.issue)+'</td><td>'+esc(monthsLabel(o.months))+'</td><td>'+esc(partyLabel(partyOf(o)))+'</td>'+
+     (arr.slice(0,300).map(function(o){ return '<tr><td class="num">'+o._row+'</td><td>'+esc(o.name)+'</td><td class="mono">'+esc(o.sn)+'</td><td>'+esc(o.cust)+'</td><td>'+esc(o.carNo)+'</td><td class="mono">'+esc(o.issue)+'</td><td>'+esc(monthsLabel(o.months))+'</td><td>'+esc(partyLabel(applyP(o)))+'</td>'+
       (k==='upd'?'<td class="small">'+esc(o._chg)+'</td>':'')+(k==='err'||k==='dup'?'<td class="small err-t">'+esc(o._err)+'</td>':'')+'</tr>'; }).join('')||'<tr><td colspan="10" class="empty">없음</td></tr>')+
      '</tbody></table></div>'+(arr.length>300?'<p class="small muted">앞 300건만 표시</p>':'');
   }
   draw('news');
   $$('[data-pt]',el).forEach(function(b){ b.onclick=function(){ $$('[data-pt]',el).forEach(function(x){x.classList.toggle('on',x===b);}); draw(b.dataset.pt); }; });
   $('#shipCancel').onclick=function(){shipPrev=null;el.innerHTML='';};
+  $('#shipParty').onchange=function(e){ p.pid=e.target.value; drawShipPrev(); };
   $('#shipApply').onclick=function(){
     var seq=nextSeq(), undo={added:[],updated:[]};
-    p.news.forEach(function(o){ var d={seq:seq++,fw:'',billDate:'',billFile:'',billAt:''}; FIELDS.forEach(function(f){d[f[0]]=o[f[0]];}); S.devices.push(d); undo.added.push(d.sn); });
-    p.upd.forEach(function(o){ var before={}; FIELDS.forEach(function(f){ if(f[0]!=='sn'){ before[f[0]]=o._ex[f[0]]; o._ex[f[0]]=o[f[0]]; } }); undo.updated.push({sn:o._ex.sn,before:before}); });
-    log('출고',p.file,'신규 '+p.news.length+' · 갱신 '+p.upd.length+' · 변경없음 '+p.same.length+' · 오류 '+(p.err.length+p.dup.length),undo);
+    p.news.forEach(function(o){ var d={seq:seq++,fw:'',billDate:'',billFile:'',billAt:''}; FIELDS.forEach(function(f){d[f[0]]=o[f[0]];}); if(p.pid) setParty(d,p.pid); S.devices.push(d); undo.added.push(d.sn); });
+    p.upd.forEach(function(o){ var before={}; FIELDS.forEach(function(f){ if(f[0]!=='sn'){ before[f[0]]=o._ex[f[0]]; o._ex[f[0]]=o[f[0]]; } }); if(p.pid){ before.partyId=o._ex.partyId; before.months=before.months; setParty(o._ex,p.pid); } undo.updated.push({sn:o._ex.sn,before:before}); });
+    var pName=p.pid?(S.settings.parties.filter(function(x){return x.id===p.pid;})[0]||{}).name:'';
+    log('출고',p.file,'신규 '+p.news.length+' · 갱신 '+p.upd.length+' · 변경없음 '+p.same.length+' · 오류 '+(p.err.length+p.dup.length)+(pName?' · 청구처 '+pName:''),undo);
     toast('출고단말 반영: 신규 '+p.news.length+'건, 갱신 '+p.upd.length+'건','ok');
     shipPrev=null; markDirty(); renderMain();
     if(HOST&&HOST.assetOut){
@@ -932,12 +979,14 @@ function showAssetOut(r,total,file){
 /* ---------- 탭: 청구단말 업로드 ---------- */
 function renderBill(m){
   var mt=S.settings.match, base=FIELDS.filter(function(f){return f[0]===mt.baseField;})[0];
-  m.innerHTML='<section class="card"><div class="card-h"><h2>청구단말 업로드</h2><span class="muted">매월 '+S.settings.billDay+'일 청구</span></div>'+
+  m.innerHTML='<section class="card"><div class="card-h"><h2>청구단말 업로드</h2><div class="row gap"><button class="btn sm" id="bTplDl">업로드 양식 받기</button><button class="btn sm" id="bTplUn" title="청구일이 없는 단말의 DEV ID를 채운 양식">미청구 단말로 양식 받기</button></div></div>'+
   '<p class="muted">청구 파일의 <b>'+esc(mt.billKeyCol)+'</b> ↔ 출고단말 <b>'+esc(base?base[1]:mt.baseField)+'</b> 로 매칭합니다. 청구일이 없고 <b>FW 버전이 등록된 단말만</b> 아래 청구일로 청구 등록되며 FW 버전이 기록됩니다. FW 버전이 비어 있으면 청구하지 않습니다. <b>이미 청구일이 등록된 단말은 기존 내역을 유지</b>합니다. 만료일자는 청구일 + 계약기간으로 자동 계산됩니다.</p>'+
   '<div class="row gap wrap mb"><label class="inline">청구일 <input type="date" id="billDate" value="'+(billPrev&&billPrev.date||defaultBillDate())+'"></label>'+
   '<label class="inline chk-l"><input type="checkbox" id="fwKeep" '+(billPrev&&billPrev.fwUpdate?'checked':'')+'> 이미 청구된 단말도 FW 버전만 갱신</label></div>'+
   dropZone('billDrop','청구단말 엑셀 업로드')+'<div id="billPrev"></div>'+recentUploads('청구')+'</section>';
   bindRevert(m);
+  $('#bTplDl').onclick=function(){ downloadBillTemplate(false); };
+  $('#bTplUn').onclick=function(){ downloadBillTemplate(true); };
   bindDrop('billDrop',function(f){ readSheet(f,function(rows,name){ billPrev={rows:rows,file:name,date:$('#billDate').value,fwUpdate:$('#fwKeep').checked,keyCol:mt.billKeyCol,fwCol:mt.fwCol}; analyzeBill(); drawBillPrev(); }); });
   $('#billDate').onchange=function(e){ if(billPrev){ billPrev.date=e.target.value; drawBillPrev(); } };
   $('#fwKeep').onchange=function(e){ if(billPrev){ billPrev.fwUpdate=e.target.checked; drawBillPrev(); } };
@@ -1599,9 +1648,9 @@ function manualBilling(curParty){
       var at=now(), items=[], cnt={};
       keys.forEach(function(sn){
         var d=bySn[sn]; if(!d||d.billDate) return;
-        items.push({sn:sn,billDate:d.billDate,billAt:d.billAt,billFile:d.billFile,fw:d.fw,months:d.months,manual:!!d.manual});
+        items.push({sn:sn,billDate:d.billDate,billAt:d.billAt,billFile:d.billFile,fw:d.fw,months:d.months,partyId:d.partyId||'',manual:!!d.manual});
         var o=ov[sn]||{}, ppid=o.partyId||pid, p=S.settings.parties.filter(function(x){return x.id===ppid;})[0];
-        if(p) d.months=p.months;
+        if(p) setParty(d,p.id);
         d.billDate=o.date||date; d.billAt=at; d.billFile='수기 등록'; d.manual=true;
         if(o.fw||fw) d.fw=o.fw||fw;
         var lb=partyLabel(partyOf(d)); cnt[lb]=(cnt[lb]||0)+1;
@@ -1756,7 +1805,7 @@ function revertUpload(id,after){
     } else if(u.carNo){
       u.carNo.forEach(function(x){ var d=bySn[x.sn]; if(d&&d.carNo===x.to){ d.carNo=x.from; n++; } });
     } else if(u.manual){
-      u.items.forEach(function(b){ var d=bySn[b.sn]; if(d&&d.billAt===u.at){ d.billDate=b.billDate; d.billAt=b.billAt; d.billFile=b.billFile; d.fw=b.fw; d.months=b.months; if(b.manual) d.manual=true; else delete d.manual; n++; } });
+      u.items.forEach(function(b){ var d=bySn[b.sn]; if(d&&d.billAt===u.at){ d.billDate=b.billDate; d.billAt=b.billAt; d.billFile=b.billFile; d.fw=b.fw; d.months=b.months; if('partyId' in b){ if(b.partyId) d.partyId=b.partyId; else delete d.partyId; } if(b.manual) d.manual=true; else delete d.manual; n++; } });
     } else {
       u.billed.forEach(function(b){ var d=bySn[b.sn]; if(d&&d.billDate===u.date&&d.billAt===u.at){ d.billDate=''; d.billAt=''; d.billFile=''; d.fw=b.fw; n++; } });
       u.fw.forEach(function(b){ var d=bySn[b.sn]; if(d) d.fw=b.fw; });
