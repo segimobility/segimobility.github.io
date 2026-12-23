@@ -847,7 +847,7 @@ function filterAssets(st){
   if(!q.length){const d=a[st.basis]||"";if(st.from&&d<st.from)return false;if(st.to&&(!d||d>st.to))return false}return true});
 }
 R.assets=()=>{
- const st=ST.assets=Object.assign({tab:"",q:"",name:"",modelId:"",cls:"",st:"",s4:"",cust:"",inst:"",acct:"",expiring:false,avail:false,basis:"inDate",from:(()=>{const d=new Date();d.setDate(d.getDate()-7);return fmtD(d)})(),to:TODAY,page:1,size:100,sel:new Set()},ST.assets||{});
+ const st=ST.assets=Object.assign({tab:"",q:"",name:"",modelId:"",cls:"",st:"",s4:"",cust:"",inst:"",acct:"",expiring:false,avail:false,basis:"inDate",from:"",to:"",page:1,size:100,sel:new Set()},ST.assets||{});
  if(!(st.sel instanceof Set))st.sel=new Set(st.sel||[]);
  const list=filterAssets(st);const pages=Math.max(1,Math.ceil(list.length/st.size));if(st.page>pages)st.page=pages;
  const view=list.slice((st.page-1)*st.size,st.page*st.size);
@@ -940,7 +940,7 @@ const uStat=u=>u.sw?u.stat:u.cancel?"해지":u.open?"개통":"미개통";
 const uBadge=u=>u.sw?(u.stat==='개통'?'<span class="badge b-ok">개통</span>':u.stat==='개통신청 중'?'<span class="badge b-info">개통신청 중</span>':'<span class="badge b-warn">미개통</span>'):u.cancel?'<span class="badge b-gray">해지</span>':u.open?'<span class="badge b-ok">개통</span>':'<span class="badge b-warn">미개통</span>';
 const uSrc=u=>u.sw?"SWING":(u.src||"엑셀");
 function uHist(u,act,detail){(u.h=u.h||[]).push([nowTs(),act,detail||""])}
-R.comm=()=>{const st=ST.comm=ST.comm||{q:"",inst:"",basis:"open",from:(()=>{const d=new Date();d.setDate(d.getDate()-7);return fmtD(d)})(),to:TODAY,stat:"",src:"",sel:new Set()};if(!(st.sel instanceof Set))st.sel=new Set();if(st.stat===undefined)st.stat="";if(st.src===undefined)st.src="";if(!st.page)st.page=1;if(!st.size)st.size=100;
+R.comm=()=>{const st=ST.comm=ST.comm||{q:"",inst:"",basis:"open",from:"",to:"",stat:"",src:"",sel:new Set()};if(!(st.sel instanceof Set))st.sel=new Set();if(st.stat===undefined)st.stat="";if(st.src===undefined)st.src="";if(!st.page)st.page=1;if(!st.size)st.size=100;
  const q=st.q.toUpperCase();
  const SWL=swLines();const ownSn=new Set(S.usim.map(u=>nk(u.sn)).filter(Boolean)),ownCtn=new Set(S.usim.map(u=>nk(u.ctn)).filter(Boolean));
  const ALL=S.usim.concat((SWL||[]).filter(x=>!(x.sn&&ownSn.has(nk(x.sn)))&&!(x.ctn&&ownCtn.has(nk(x.ctn)))));

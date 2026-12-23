@@ -233,7 +233,7 @@ function hostPush(){ clearTimeout(hostT); hostT=null; if(!SWHOST||!S) return; S.
 /* ---------------- state ---------------- */
 let S = null;
 function weekAgo(){const d=new Date();d.setDate(d.getDate()-7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-let UI = {sr:{filter:'all',q:'',plan:'',pur:'',menu:'',df:'개통일자',from:weekAgo(),to:today(),page:1,size:100,sort:{f:'',dir:0}}, fromSearch:false, flash:null, view:'group', gid:null, set:null, filter:'all', q:'', plan:'', pur:'', df:'개통일자', from:weekAgo(), to:today(), page:1, size:100, sel:new Set(), sort:{f:'',dir:0}};
+let UI = {sr:{filter:'all',q:'',plan:'',pur:'',menu:'',df:'개통일자',from:'',to:'',page:1,size:100,sort:{f:'',dir:0}}, fromSearch:false, flash:null, view:'group', gid:null, set:null, filter:'all', q:'', plan:'', pur:'', df:'개통일자', from:'', to:'', page:1, size:100, sel:new Set(), sort:{f:'',dir:0}};
 let rowSeq = 1;
 
 function seedState(){
@@ -395,7 +395,7 @@ function applyFilters(rs,o){
 function dv(o,k){ return o._d&&o._d[k]!=null?o._d[k]:o[k]; }
 function searchBox(o,pfx,ph){ // 검색어 + 기간 + [검색] 버튼 (입력만으로는 검색하지 않음)
   return `<div class="sf"><label>검색</label><input class="inp search" id="${pfx}Q" placeholder="${ph}" value="${esc(dv(o,'q'))}"></div>
-        <div class="sf"><label>기간 <span class="dim" style="font-weight:400">(검색어 입력 시 미적용)</span></label><span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${dv(o,'from')||dv(o,'to')?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff" title="기본: 오늘 기준 최근 7일 · 검색어가 있으면 기간을 적용하지 않습니다">
+        <div class="sf"><label>기간 <span class="dim" style="font-weight:400">(검색어 입력 시 미적용)</span></label><span style="display:inline-flex;gap:4px;align-items:center;border:1px solid ${dv(o,'from')||dv(o,'to')?'var(--pri)':'var(--line)'};border-radius:7px;padding:2px 6px;background:#fff" title="기본: 전체 기간 · [7일]은 오늘 기준 최근 7일 · 검색어가 있으면 기간을 적용하지 않습니다">
           <select class="inp" id="${pfx}Df" style="border:0;padding:4px 2px">${['개통일자','등록일시','수정일시','장착일','접수일'].map(x=>`<option ${dv(o,'df')===x?'selected':''}>${x}</option>`).join('')}</select>
           <input type="date" class="inp" id="${pfx}From" value="${dv(o,'from')}" style="border:0;padding:4px 2px"> ~ <input type="date" class="inp" id="${pfx}To" value="${dv(o,'to')}" style="border:0;padding:4px 2px">
           <button class="btn sm" id="${pfx}Wk" title="오늘 기준 최근 7일">7일</button>${dv(o,'from')||dv(o,'to')?`<button class="btn sm" id="${pfx}Dclr" title="기간 해제 (전체 기간)">✕</button>`:''}</span></div>
@@ -466,10 +466,9 @@ function renderGroupInner(){
       </div>
       <div class="toolbar sres">
         <span>조회 <b>${rs.length.toLocaleString()}</b>건</span>${UI.sel.size||UI.onlySel?`<button class="btn sm ${UI.onlySel?'pri':''}" id="bOnlySel" title="순차 선택 등으로 고른 행만 목록에 표시">${UI.onlySel?'전체 보기':`선택 행만 보기 (${UI.sel.size.toLocaleString()})`}</button>`:''}
-        ${!v?`<button class="btn sm" id="bBxT" title="선택한 행(없으면 현재 조회 목록)의 현재 값으로 양식을 만듭니다">⬇ 일괄수정 양식</button><button class="btn sm" id="bBxU" title="양식에서 고친 값을 Serial_Number 기준으로 반영">⬆ 일괄수정 업로드</button>`:''}
         <span class="sp"></span>
         ${!v?`<span class="selinfo">${UI.sel.size?UI.sel.size.toLocaleString()+'건 선택':''}</span>
-        ${UI.sel.size?`<button class="btn sm" id="bSelClear">선택 해제</button>${[...UI.sel].some(id=>{const r=S.rows.find(x=>x.id===id);return r&&r.req&&!isOpen(r);})?'<button class="btn sm" id="bReqCancel" style="color:var(--pri);border-color:var(--pri-100)">개통신청 해지</button>':''}<button class="btn sm pri" id="bBulk">✎ 일괄 수정</button><button class="btn sm dark" id="bMove">⇄ 단말 이동</button><button class="btn sm red" id="bDel">선택 삭제</button>`:''}
+        ${UI.sel.size?`<button class="btn sm" id="bSelClear">선택 해제</button>${[...UI.sel].some(id=>{const r=S.rows.find(x=>x.id===id);return r&&r.req&&!isOpen(r);})?'<button class="btn sm" id="bReqCancel" style="color:var(--pri);border-color:var(--pri-100)">개통신청 해지</button>':''}<button class="btn sm pri" id="bBulk">✎ 일괄 수정</button><button class="btn sm dark" id="bMove">⇄ 단말 이동</button><button class="btn sm red" id="bDel">선택 삭제</button>`:'<button class="btn sm pri" id="bBulk" title="직접 입력(선택 단말) 또는 엑셀 업로드로 일괄 수정">✎ 일괄 수정</button>'}
         <span style="display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:2px 6px;background:#fff" title="시작 Serial부터 선택한 구분(전체/개통/미개통/개통신청 중)의 단말을 Serial 순서대로 선택">
           <select class="inp" id="rsMode" style="border:0;padding:4px 2px" title="순차 선택 대상">${Object.entries(RS_MODES).map(([k,v])=>`<option value="${k}" ${(UI.rsMode||'all')===k?'selected':''}>${v}</option>`).join('')}</select>
           <input class="inp" id="rsStart" placeholder="시작 Serial_Number" value="${esc(UI.rsStart||'')}" style="border:0;width:150px;padding:4px 2px"> +
@@ -526,8 +525,6 @@ function renderGroupInner(){
   if($('#bBackSearch')) $('#bBackSearch').onclick=()=>{UI.fromSearch=false;UI.view='search';render();};
   if(UI.flashIds){ const ids=UI.flashIds, first=UI.flashFirst; UI.flashIds=null; UI.flashFirst=null; const trs=[...main.querySelectorAll('.grid tbody tr')].filter(t=>ids.has(+t.dataset.id)); trs.forEach(t=>t.classList.add('flash')); const f=main.querySelector(`tr[data-id="${first}"]`)||trs[0]; if(f) f.scrollIntoView({block:'center'}); setTimeout(()=>trs.forEach(t=>t.classList.remove('flash')),3000); }
   if($('#bOnlySel')) $('#bOnlySel').onclick=()=>{ UI.onlySel=!UI.onlySel; UI.page=1; renderGroup(); };
-  if($('#bBxT')) $('#bBxT').onclick=()=>bulkXlsTemplate(g,rs);
-  if($('#bBxU')) $('#bBxU').onclick=()=>bulkXlsUpload(g);
   if(UI.flash){ const tr=main.querySelector(`tr[data-id="${UI.flash}"]`); UI.flash=null; if(tr){ tr.classList.add('flash'); tr.scrollIntoView({block:'center'}); setTimeout(()=>tr.classList.remove('flash'),2500); } }
 }
 /* ---------------- 일괄수정 엑셀 (양식 다운로드 · 업로드) ---------------- */
@@ -663,8 +660,7 @@ function finishReq(r){ // 개통완료 확인 시: 신청 시 요금제·약정�
 const BULK_FIELDS=()=>VIEW_FIELDS.filter(f=>!['USIM카드','USIM일련번호'].includes(f)).concat(['단말코드'],EXTRA_FIELDS);
 const SEQ_FIELDS=['Serial_Number','SWING DB','ICCID','서비스번호','차량번호','계약번호','IMEI','BLE MAC']; // 단말마다 다른 값 → 순차 적용 가능
 function openBulkEdit(g){
-  const list=filtered().filter(r=>UI.sel.has(r.id)); // 현재 리스트 순서
-  if(!list.length){toast('수정할 단말을 선택하세요');return;}
+  const rsAll=filtered(); const list=rsAll.filter(r=>UI.sel.has(r.id)); // 현재 리스트 순서
   const cur=f=>{const c={}; list.forEach(r=>{const v=r[f]||'(빈 값)'; c[v]=(c[v]||0)+1;}); const e=Object.entries(c).sort((a,b)=>b[1]-a[1]); return e.slice(0,4).map(([v,n])=>`${esc(v)} <b>${n.toLocaleString()}</b>`).join(' · ')+(e.length>4?` 외 ${e.length-4}종`:'');};
   const dl=f=>{const set=new Set(); S.rows.forEach(r=>{if(r[f])set.add(r[f]);}); return [...set].sort().slice(0,300);};
   const input=f=>{
@@ -676,14 +672,31 @@ function openBulkEdit(g){
     if(SEQ_FIELDS.includes(f)) return `<div style="display:flex;gap:6px;align-items:center"><input class="inp bv" data-f="${f}" placeholder="${f==='차량번호'?'예: 오토바이01':'입력'}" style="flex:1"><label class="chk" style="margin:0;white-space:nowrap" title="시작 값부터 끝 숫자를 1씩 증가"><input type="checkbox" class="bseq" data-f="${f}" ${f==='차량번호'?'checked':''}> 순차</label></div>`;
     return `<input class="inp bv" data-f="${f}" list="dl_${f}" placeholder="입력 (비우면 빈 값으로 변경)"><datalist id="dl_${f}">${dl(f).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
   };
+  const xlsN=list.length||rsAll.length;
   openModal({title:'일괄 단말정보 수정',body:`
+    <div class="seg" id="beTabs" style="margin-bottom:12px"><button data-t="input">✎ 직접 입력</button><button data-t="xls">⬆ 엑셀 업로드</button></div>
+    <div id="beXls" style="display:none">
+      <div class="stat"><div class="p">${list.length?'선택 단말':'현재 조회 목록'}<b>${xlsN.toLocaleString()}</b></div><div>${esc(g.name)} · 엑셀에서 단말별로 다른 값을 한 번에 고칩니다 (기준: Serial_Number)</div></div>
+      <div class="card" style="padding:14px 16px;margin:10px 0;border:1px solid var(--line);border-radius:10px">
+        <div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>① 양식 다운로드</b><div class="hint">${list.length?`선택한 단말 ${list.length.toLocaleString()}건`:`선택한 단말이 없어 현재 조회 목록 ${rsAll.length.toLocaleString()}건`}의 현재 값이 들어간 양식입니다. Serial_Number + 일괄수정 항목 전체.</div></div><button class="btn" id="beTpl" ${xlsN?'':'disabled'}>⬇ 양식 다운로드</button></div></div>
+      <div class="card" style="padding:14px 16px;margin:10px 0;border:1px solid var(--line);border-radius:10px">
+        <div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>② 고친 파일 업로드</b><div class="hint">Serial_Number로 이 메뉴의 단말을 찾아 반영합니다. <b>빈 칸은 빈 값으로 덮어쓰고</b>, 양식에서 지운 열은 그대로 둡니다. 반영 전에 변경 내역(기존 → 변경)을 확인합니다.</div></div><button class="btn pri" id="beUp">⬆ 파일 선택</button></div></div>
+      <div class="hint">반영한 내역은 설정 › 업로드 이력에 남고, 업로드 취소로 이전 값으로 되돌릴 수 있습니다.</div>
+    </div>
+    <div id="beInput">
+    ${list.length?'':'<div class="empty" style="padding:30px">직접 입력은 목록에서 수정할 단말을 먼저 체크하세요.<br>체크 없이 고치려면 <b>⬆ 엑셀 업로드</b>를 사용하세요.</div>'}
+    <div ${list.length?'':'style="display:none"'}>
     <div class="stat"><div class="p">선택 단말<b>${list.length.toLocaleString()}</b></div><div>${esc(g.name)} · 체크한 항목만 선택 단말 전체에 같은 값으로 반영됩니다</div></div>
     <div class="hint" style="margin:-4px 0 8px">'순차'를 체크하면 시작 값부터 리스트 순서대로 1씩 증가하여 적용됩니다 (예: 오토바이01 → 오토바이01 ~ 오토바이${String(list.length).padStart(2,'0')})</div>
     <div class="mini-wrap" style="max-height:520px"><table class="stbl"><thead><tr><th style="width:44px">변경</th><th style="width:110px">항목</th><th style="width:360px">새 값</th><th>현재 값 (건수)</th></tr></thead><tbody>
     ${BULK_FIELDS().map(f=>`<tr data-f="${f}"><td style="text-align:center"><input type="checkbox" class="bc" data-f="${f}"></td><td><b>${f}</b></td><td>${input(f)}</td><td class="hint" style="font-size:12px">${cur(f)}</td></tr>`).join('')}
-    </tbody></table></div>`,
+    </tbody></table></div></div></div>`,
     foot:`<span class="note" id="bNote">변경할 항목을 체크하세요</span><button class="btn" data-close>취소</button><button class="btn pri" id="bGo" disabled>일괄 수정</button>`,
     onMount(m){
+      const tab=t=>{ $$('#beTabs button',m).forEach(b=>b.classList.toggle('on',b.dataset.t===t)); $('#beXls',m).style.display=t==='xls'?'':'none'; $('#beInput',m).style.display=t==='input'?'':'none'; $('#bGo',m).style.display=$('#bNote',m).style.display=t==='input'&&list.length?'':'none'; };
+      $$('#beTabs button',m).forEach(b=>b.onclick=()=>tab(b.dataset.t)); tab(list.length?'input':'xls');
+      $('#beTpl',m).onclick=()=>bulkXlsTemplate(g,rsAll);
+      $('#beUp',m).onclick=()=>bulkXlsUpload(g);
       const sync=()=>{const fs=$$('.bc:checked',m).map(c=>c.dataset.f); $$('tr[data-f]',m).forEach(tr=>tr.style.background=fs.includes(tr.dataset.f)?'var(--pri-50)':'');
         $('#bNote',m).innerHTML=fs.length?`<b style="color:var(--pri)">${fs.join(', ')}</b> → ${list.length.toLocaleString()}건 수정`:'변경할 항목을 체크하세요'; $('#bGo',m).disabled=!fs.length;};
       $$('.bc',m).forEach(c=>c.onchange=sync);
