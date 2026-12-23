@@ -800,7 +800,7 @@ function opsUpDlg(){const st=ST.opsUp,rows=st.rows,ok=rows.filter(r=>!r.err),bad
  openModal("운영재고 업로드",`<div class="msg info" style="margin:0">① 양식 다운로드 → ② 작성한 파일 선택 후 <b>등록</b>(검사) → ③ 결과 확인 후 <b>반영</b>. 출고된 이동재고 단말이 운영재고(사용 시작 · 계약 0원)로 전환되며, 반영한 건은 입·출고 처리의 「처리 취소」로 당일 되돌릴 수 있습니다.</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="ou-file" accept=".xlsx,.xls,.csv" style="max-width:280px" tabindex="-1"><button class="btn navy" type="button" id="ou-reg">등록</button><span style="width:1px;height:24px;background:var(--line)"></span><button class="btn" type="button" id="ou-tpl">⬇ 업로드 양식 다운로드</button>${st.file?`<span class="hint">최근 등록: ${esc(st.file)}</span>`:""}</div><div class="err" id="ou-err"></div>
  ${rows.length?`<div class="sumbox" style="grid-template-columns:repeat(3,1fr);margin:0"><div><span>전체</span><b>${num(rows.length)}</b></div><div><span>정상 (반영 대상)</span><b style="color:var(--ok)">${num(ok.length)}</b></div><div><span>오류 (제외)</span><b style="color:var(--bad)">${num(bad.length)}</b></div></div>
- <div class="tw" style="max-height:340px;border:1px solid var(--line);border-radius:6px"><table class="t"><thead><tr><th>No</th><th>S/N</th><th style="text-align:left">단말</th><th>현재 구분</th><th>고객사</th><th>차량번호</th><th>사용시작일</th><th>비고</th><th>검사</th></tr></thead><tbody>${[...bad,...ok].slice(0,1000).map(r=>`<tr><td class="c">${r.no}</td><td class="mono">${esc(r.sn)}</td><td>${esc(r.model)}</td><td class="c">${esc(r.cur)}</td><td>${esc(r.cust||"-")}</td><td>${esc(r.car||"-")}</td><td class="c">${r.date&&r.date!=="X"?r.date:r.date==="X"?"형식 오류":'<span class="hint">반영일</span>'}</td><td>${esc(r.memo)}</td><td>${r.err?`<span class="badge b-bad">${esc(r.err)}</span>`:'<span class="badge b-ok">정상</span>'}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty" style="padding:24px">업로드할 파일을 선택하고 「등록」을 누르면 검사 결과가 여기에 표시됩니다.</div>`}`,
+ <div class="tw" style="max-height:340px;border:1px solid var(--line);border-radius:6px"><table class="t"><thead><tr><th title="업로드 파일의 행 번호 (오류 건이 먼저 표시됨)">파일 행</th><th>S/N</th><th style="text-align:left">단말</th><th>현재 구분</th><th>고객사</th><th>차량번호</th><th>사용시작일</th><th>비고</th><th>검사</th></tr></thead><tbody>${[...bad,...ok].slice(0,1000).map(r=>`<tr><td class="c">${r.no}</td><td class="mono">${esc(r.sn)}</td><td>${esc(r.model)}</td><td class="c">${esc(r.cur)}</td><td>${esc(r.cust||"-")}</td><td>${esc(r.car||"-")}</td><td class="c">${r.date&&r.date!=="X"?r.date:r.date==="X"?"형식 오류":'<span class="hint">반영일</span>'}</td><td>${esc(r.memo)}</td><td>${r.err?`<span class="badge b-bad">${esc(r.err)}</span>`:'<span class="badge b-ok">정상</span>'}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty" style="padding:24px">업로드할 파일을 선택하고 「등록」을 누르면 검사 결과가 여기에 표시됩니다.</div>`}`,
  [mkBtn("취소","",()=>{ST.opsUp=null;closeAll()}),Object.assign(mkBtn("반영"+(ok.length?" ("+num(ok.length)+"건)":""),"pri",opsApply),{disabled:!ok.length})],1040);
  $("#ou-tpl").onclick=opsTemplate;$("#ou-reg").onclick=()=>{const f=$("#ou-file").files[0];if(!f){$("#ou-err").textContent="업로드할 파일을 선택하세요.";return}opsRead(f)}}
 function opsApply(){const st=ST.opsUp;const ok=st.rows.filter(r=>!r.err);if(!ok.length)return;
@@ -1706,4 +1706,61 @@ if(HOST)addEventListener("pagehide",()=>{if(hostT)hostPush()});SRV.say();SRV.ini
 })();
 </script>
 
+<script>
+/* ===== 체크박스 범위 선택 (Shift+클릭 / [⇕ 사이 선택] 버튼) — 현재 페이지 기준 ===== */
+(function(){
+  var SELS=["[data-chk]", "[data-schk]", "[data-uchk]"];
+  var anchor=null, active=null, busy=false, tmr=null;
+  function selOf(el){ for(var i=0;i<SELS.length;i++){ if(el.matches&&el.matches(SELS[i])) return SELS[i]; } return null; }
+  function boxes(sel){ return [].slice.call(document.querySelectorAll(sel)).filter(function(b){ return b.offsetParent!==null; }); }
+  function sig(bx){ if(!bx) return ''; var tr=bx.closest('tr'); var a=[].map.call(bx.attributes,function(x){return /^data-/.test(x.name)?x.name+'='+x.value:'';}).join('|'); return a+'#'+(tr?(tr.getAttribute('data-id')||tr.getAttribute('data-sn')||tr.innerText.slice(0,60)):''); }
+  function setRange(sel,a,b,state){
+    busy=true;
+    try{
+      var lo=Math.min(a,b), hi=Math.max(a,b);
+      for(var i=lo;i<=hi;i++){ var bx=boxes(sel)[i]; if(bx&&!bx.disabled&&bx.checked!==state) bx.click(); }
+    } finally { busy=false; }
+    refresh();
+  }
+  document.addEventListener('click',function(e){
+    if(busy) return;
+    var t=e.target; if(!t||t.type!=='checkbox') return;
+    var sel=selOf(t); if(!sel) return;
+    var idx=boxes(sel).indexOf(t), shift=e.shiftKey;
+    if(idx<0) return;
+    active=sel;
+    setTimeout(function(){
+      var cur=boxes(sel)[idx], state=cur?cur.checked:true;
+      if(shift&&anchor&&anchor.sel===sel&&anchor.idx!==idx&&sig(boxes(sel)[anchor.idx])===anchor.sig) setRange(sel,anchor.idx,idx,state);
+      anchor={sel:sel,idx:idx,sig:sig(boxes(sel)[idx])};
+      refresh();
+    },0);
+  },true);
+  // 버튼
+  var btn=document.createElement('div');
+  btn.id='rsxBtn';
+  btn.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100000;display:none;align-items:center;gap:10px;background:#1f2a44;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;font-family:inherit';
+  btn.innerHTML='<span id="rsxTxt"></span><button type="button" id="rsxGo" style="background:#3b82f6;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer">⇕ 사이 선택</button><span style="opacity:.65;font-size:11.5px">Shift+클릭으로도 가능</span>';
+  function gap(sel){
+    var bs=boxes(sel), first=-1, last=-1, miss=0;
+    bs.forEach(function(b,i){ if(b.checked){ if(first<0) first=i; last=i; } });
+    if(first<0||last<=first) return null;
+    for(var i=first;i<=last;i++){ if(!bs[i].checked&&!bs[i].disabled) miss++; }
+    return miss?{first:first,last:last,miss:miss}:null;
+  }
+  function refresh(){
+    if(!document.body) return;
+    if(!btn.parentNode) document.body.appendChild(btn);
+    var sel=active, g=sel?gap(sel):null;
+    if(!g){ for(var i=0;i<SELS.length&&!g;i++){ g=gap(SELS[i]); if(g) sel=SELS[i]; } }
+    if(!g){ btn.style.display='none'; return; }
+    btn.style.display='flex';
+    btn.querySelector('#rsxTxt').textContent='체크한 단말 사이 '+g.miss+'건 미선택';
+    btn.querySelector('#rsxGo').onclick=function(){ var x=gap(sel); if(x) setRange(sel,x.first,x.last,true); };
+  }
+  new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(refresh,150); })
+    .observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('change',function(){ if(!busy){ clearTimeout(tmr); tmr=setTimeout(refresh,50); } },true);
+})();
+</script>
 </body></html>

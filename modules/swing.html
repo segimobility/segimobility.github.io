@@ -2050,5 +2050,62 @@ window.__swBusy=function(){ return !!hostT || !!(document.querySelector('#modalR
   UI.gid=S.groups[0]?.id; render(); bindNav();
 })();
 </script>
+<script>
+/* ===== 체크박스 범위 선택 (Shift+클릭 / [⇕ 사이 선택] 버튼) — 현재 페이지 기준 ===== */
+(function(){
+  var SELS=[".ck1", ".exck", ".gck", ".pdc"];
+  var anchor=null, active=null, busy=false, tmr=null;
+  function selOf(el){ for(var i=0;i<SELS.length;i++){ if(el.matches&&el.matches(SELS[i])) return SELS[i]; } return null; }
+  function boxes(sel){ return [].slice.call(document.querySelectorAll(sel)).filter(function(b){ return b.offsetParent!==null; }); }
+  function sig(bx){ if(!bx) return ''; var tr=bx.closest('tr'); var a=[].map.call(bx.attributes,function(x){return /^data-/.test(x.name)?x.name+'='+x.value:'';}).join('|'); return a+'#'+(tr?(tr.getAttribute('data-id')||tr.getAttribute('data-sn')||tr.innerText.slice(0,60)):''); }
+  function setRange(sel,a,b,state){
+    busy=true;
+    try{
+      var lo=Math.min(a,b), hi=Math.max(a,b);
+      for(var i=lo;i<=hi;i++){ var bx=boxes(sel)[i]; if(bx&&!bx.disabled&&bx.checked!==state) bx.click(); }
+    } finally { busy=false; }
+    refresh();
+  }
+  document.addEventListener('click',function(e){
+    if(busy) return;
+    var t=e.target; if(!t||t.type!=='checkbox') return;
+    var sel=selOf(t); if(!sel) return;
+    var idx=boxes(sel).indexOf(t), shift=e.shiftKey;
+    if(idx<0) return;
+    active=sel;
+    setTimeout(function(){
+      var cur=boxes(sel)[idx], state=cur?cur.checked:true;
+      if(shift&&anchor&&anchor.sel===sel&&anchor.idx!==idx&&sig(boxes(sel)[anchor.idx])===anchor.sig) setRange(sel,anchor.idx,idx,state);
+      anchor={sel:sel,idx:idx,sig:sig(boxes(sel)[idx])};
+      refresh();
+    },0);
+  },true);
+  // 버튼
+  var btn=document.createElement('div');
+  btn.id='rsxBtn';
+  btn.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100000;display:none;align-items:center;gap:10px;background:#1f2a44;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;font-family:inherit';
+  btn.innerHTML='<span id="rsxTxt"></span><button type="button" id="rsxGo" style="background:#3b82f6;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer">⇕ 사이 선택</button><span style="opacity:.65;font-size:11.5px">Shift+클릭으로도 가능</span>';
+  function gap(sel){
+    var bs=boxes(sel), first=-1, last=-1, miss=0;
+    bs.forEach(function(b,i){ if(b.checked){ if(first<0) first=i; last=i; } });
+    if(first<0||last<=first) return null;
+    for(var i=first;i<=last;i++){ if(!bs[i].checked&&!bs[i].disabled) miss++; }
+    return miss?{first:first,last:last,miss:miss}:null;
+  }
+  function refresh(){
+    if(!document.body) return;
+    if(!btn.parentNode) document.body.appendChild(btn);
+    var sel=active, g=sel?gap(sel):null;
+    if(!g){ for(var i=0;i<SELS.length&&!g;i++){ g=gap(SELS[i]); if(g) sel=SELS[i]; } }
+    if(!g){ btn.style.display='none'; return; }
+    btn.style.display='flex';
+    btn.querySelector('#rsxTxt').textContent='체크한 단말 사이 '+g.miss+'건 미선택';
+    btn.querySelector('#rsxGo').onclick=function(){ var x=gap(sel); if(x) setRange(sel,x.first,x.last,true); };
+  }
+  new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(refresh,150); })
+    .observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('change',function(){ if(!busy){ clearTimeout(tmr); tmr=setTimeout(refresh,50); } },true);
+})();
+</script>
 </body>
 </html>

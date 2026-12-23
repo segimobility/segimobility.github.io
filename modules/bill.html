@@ -552,7 +552,7 @@ var SORT_GET={
   carNo:function(d){return d.carNo;}, issue:function(d){return d.issue;}, fw:function(d){return d.fw;},
   billDate:function(d){return d.billDate;}, expire:function(d){return expireOf(d);}, status:function(d){return d.billDate?'1':'0';}
 };
-var LIST_COLS=[['seq','순번'],['party','청구처 (계약기간)'],['name','단말기명'],['sn','Serial_Number'],['type','타입'],['cust','고객사'],['carNo','차량번호'],['issue','불출일자'],['fw','FW 버전'],['billDate','청구일'],['expire','만료일자'],['status','상태']];
+var LIST_COLS=[['seq','원본 순번'],['party','청구처 (계약기간)'],['name','단말기명'],['sn','Serial_Number'],['type','타입'],['cust','고객사'],['carNo','차량번호'],['issue','불출일자'],['fw','FW 버전'],['billDate','청구일'],['expire','만료일자'],['status','상태']];
 function sortHead(){
   return LIST_COLS.map(function(c){
     var on=view.sortKey===c[0], ic=on?(view.sortDir>0?'▲':'▼'):'⇅';
@@ -634,20 +634,20 @@ function renderList(m){
     '<div class="sf"><label>계약기간</label>'+sel('fMonths',[['','전체']].concat(monthsOpts.map(function(v){return [v,monthsLabel(+v)];})),view.months)+'</div>'+
     '<div class="sf"><label>청구일</label>'+sel('fDate',[['','전체']].concat(dates.map(function(v){return [v,v];})),view.date)+'</div>'+
     '<div class="sf"><label>타입</label>'+sel('fType',[['','전체']].concat(types.map(function(v){return [v,v];})),view.type)+'</div>'+
-    '<div class="sf"><label>정렬</label><span class="sortbox">'+sel('fSortKey',[['','기본(순번)']].concat(LIST_COLS.map(function(c){return [c[0],c[1]];})),view.sortKey)+
+    '<div class="sf"><label>정렬</label><span class="sortbox">'+sel('fSortKey',[['','기본(원본 순번)']].concat(LIST_COLS.map(function(c){return [c[0],c[1]];})),view.sortKey)+
      sel('fSortDir',[['1','오름차순 ▲'],['-1','내림차순 ▼']],String(view.sortDir))+'</span></div>'+
    '</div></div><div class="sgo"><button class="btn primary" id="fGo">🔍 검색</button><div class="shint">'+(view.qd!=null&&view.qd!==view.q?'<span style="color:#c2680c">조건 변경됨 — [검색]을 누르세요</span>':'')+'</div></div></div>'+
    '<div class="sres"><span>조회 <b>'+list.length+'</b>건</span><span class="grow"></span><button class="btn sm ghost" id="fReset">초기화</button></div>'+
    '<div class="bulk '+(selCount?'show':'')+'"><b>'+selCount+'건 선택</b> <input type="date" id="bulkDate" value="'+defaultBillDate()+'"> <button class="btn sm primary" id="bulkSet">청구일 지정</button> <button class="btn sm" id="bulkClear">청구 해제</button> <span class="grow"></span><button class="btn sm danger" id="bulkDel">선택 단말 삭제</button> <button class="btn sm ghost" id="bulkNone">선택 해제</button></div>'+
-   '<div class="tbl-wrap"><table class="tbl list"><thead><tr><th><input type="checkbox" id="chkAll"></th>'+sortHead()+'<th></th></tr></thead><tbody>'+
-   (slice.map(function(d){
+   '<div class="tbl-wrap"><table class="tbl list"><thead><tr><th><input type="checkbox" id="chkAll"></th><th class="num" title="현재 목록 기준 번호">No</th>'+sortHead()+'<th></th></tr></thead><tbody>'+
+   (slice.map(function(d,ix){
      var p=partyOf(d), e=expireOf(d);
-     return '<tr data-sn="'+esc(d.sn)+'" class="'+(view.sel[d.sn]?'sel':'')+'"><td><input type="checkbox" class="chk" '+(view.sel[d.sn]?'checked':'')+'></td><td class="num">'+d.seq+'</td>'+
+     return '<tr data-sn="'+esc(d.sn)+'" class="'+(view.sel[d.sn]?'sel':'')+'"><td><input type="checkbox" class="chk" '+(view.sel[d.sn]?'checked':'')+'></td><td class="num">'+((view.page-1)*per+ix+1)+'</td><td class="num" style="color:#8a94a6" title="출고단말 원본 파일의 순번">'+d.seq+'</td>'+
       '<td>'+(p?'<span class="pty" style="--c:'+partyColor(p)+'">'+esc(p.name)+'</span> <span class="tag">'+monthsLabel(p.months)+'</span>':'<span class="pty none">미지정</span> <span class="tag">'+esc(monthsLabel(d.months)||'기간 없음')+'</span>')+'</td>'+
       '<td>'+esc(d.name)+'</td><td class="mono">'+esc(d.sn)+'</td><td>'+esc(d.type)+'</td><td>'+esc(d.cust)+'</td><td>'+esc(d.carNo)+'</td><td class="mono">'+esc(d.issue)+'</td>'+
       '<td class="mono">'+esc(d.fw||'-')+'</td><td class="mono">'+esc(d.billDate||'-')+'</td><td class="mono">'+esc(e||'-')+'</td>'+
       '<td>'+(d.billDate?'<span class="st on">청구</span>':'<span class="st">미청구</span>')+'</td><td class="right"><button class="btn sm ghost rowedit" data-ed="'+esc(d.sn)+'">수정</button></td></tr>';
-   }).join('')||'<tr><td colspan="14" class="empty">조건에 맞는 단말이 없습니다.</td></tr>')+
+   }).join('')||'<tr><td colspan="15" class="empty">조건에 맞는 단말이 없습니다.</td></tr>')+
    '</tbody></table></div>'+
    '<div class="pager"><button class="btn sm" id="pPrev" '+(view.page<=1?'disabled':'')+'>이전</button><span>'+view.page+' / '+pages+'</span><button class="btn sm" id="pNext" '+(view.page>=pages?'disabled':'')+'>다음</button>'+
    sel('pPer',[['50','50개씩'],['100','100개씩'],['300','300개씩'],['500','500개씩'],['1000','1000개씩'],['0','전체보기']],String(view.per))+'</div>'+
@@ -753,7 +753,7 @@ function editDevice(sn){
 }
 
 /* ---------- 엑셀 내보내기 ---------- */
-var EXP_HEAD=['순번','청구처','계약 기간','단가','단말기명','Serial_Number','타입','고객사','차량번호','차종','불출일자','차대번호','실제차량번호','계약 상태','계약시작일','계약종료일','FW 버전','청구일','만료일자'];
+var EXP_HEAD=['원본 순번','청구처','계약 기간','단가','단말기명','Serial_Number','타입','고객사','차량번호','차종','불출일자','차대번호','실제차량번호','계약 상태','계약시작일','계약종료일','FW 버전','청구일','만료일자'];
 function devRow(d){ var p=partyOf(d); return [d.seq,p?p.name:'미지정',monthsLabel(d.months),p?+p.price:'',d.name,d.sn,d.type,d.cust,d.carNo,d.model,d.issue,d.vin,d.realNo,d.status,d.cStart,d.cEnd,d.fw,d.billDate,expireOf(d)]; }
 function sheetOf(aoa,widths){ var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=(widths||aoa[0].map(function(){return 14;})).map(function(w){return {wch:w};}); return ws; }
 var EXP_W=[6,14,9,10,16,16,11,11,12,9,11,20,14,9,11,11,12,11,11];
@@ -1705,6 +1705,63 @@ if(HOST&&HOST.takeGuide&&HOST.takeGuide()) setTimeout(showGuide,50);
 useCap('artifact').then(function(a){ artifactCap=a; renderSaveState(); if(view.tab==='settings') renderMain(); });
 getDownloads();
 window.addEventListener('beforeunload',function(e){ if(HOST&&hostT){ hostPush(); return; } if(dirty&&!HOST){ e.preventDefault(); e.returnValue=''; } });
+})();
+</script>
+<script>
+/* ===== 체크박스 범위 선택 (Shift+클릭 / [⇕ 사이 선택] 버튼) — 현재 페이지 기준 ===== */
+(function(){
+  var SELS=[".chk", "[data-mb]"];
+  var anchor=null, active=null, busy=false, tmr=null;
+  function selOf(el){ for(var i=0;i<SELS.length;i++){ if(el.matches&&el.matches(SELS[i])) return SELS[i]; } return null; }
+  function boxes(sel){ return [].slice.call(document.querySelectorAll(sel)).filter(function(b){ return b.offsetParent!==null; }); }
+  function sig(bx){ if(!bx) return ''; var tr=bx.closest('tr'); var a=[].map.call(bx.attributes,function(x){return /^data-/.test(x.name)?x.name+'='+x.value:'';}).join('|'); return a+'#'+(tr?(tr.getAttribute('data-id')||tr.getAttribute('data-sn')||tr.innerText.slice(0,60)):''); }
+  function setRange(sel,a,b,state){
+    busy=true;
+    try{
+      var lo=Math.min(a,b), hi=Math.max(a,b);
+      for(var i=lo;i<=hi;i++){ var bx=boxes(sel)[i]; if(bx&&!bx.disabled&&bx.checked!==state) bx.click(); }
+    } finally { busy=false; }
+    refresh();
+  }
+  document.addEventListener('click',function(e){
+    if(busy) return;
+    var t=e.target; if(!t||t.type!=='checkbox') return;
+    var sel=selOf(t); if(!sel) return;
+    var idx=boxes(sel).indexOf(t), shift=e.shiftKey;
+    if(idx<0) return;
+    active=sel;
+    setTimeout(function(){
+      var cur=boxes(sel)[idx], state=cur?cur.checked:true;
+      if(shift&&anchor&&anchor.sel===sel&&anchor.idx!==idx&&sig(boxes(sel)[anchor.idx])===anchor.sig) setRange(sel,anchor.idx,idx,state);
+      anchor={sel:sel,idx:idx,sig:sig(boxes(sel)[idx])};
+      refresh();
+    },0);
+  },true);
+  // 버튼
+  var btn=document.createElement('div');
+  btn.id='rsxBtn';
+  btn.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100000;display:none;align-items:center;gap:10px;background:#1f2a44;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;font-family:inherit';
+  btn.innerHTML='<span id="rsxTxt"></span><button type="button" id="rsxGo" style="background:#3b82f6;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer">⇕ 사이 선택</button><span style="opacity:.65;font-size:11.5px">Shift+클릭으로도 가능</span>';
+  function gap(sel){
+    var bs=boxes(sel), first=-1, last=-1, miss=0;
+    bs.forEach(function(b,i){ if(b.checked){ if(first<0) first=i; last=i; } });
+    if(first<0||last<=first) return null;
+    for(var i=first;i<=last;i++){ if(!bs[i].checked&&!bs[i].disabled) miss++; }
+    return miss?{first:first,last:last,miss:miss}:null;
+  }
+  function refresh(){
+    if(!document.body) return;
+    if(!btn.parentNode) document.body.appendChild(btn);
+    var sel=active, g=sel?gap(sel):null;
+    if(!g){ for(var i=0;i<SELS.length&&!g;i++){ g=gap(SELS[i]); if(g) sel=SELS[i]; } }
+    if(!g){ btn.style.display='none'; return; }
+    btn.style.display='flex';
+    btn.querySelector('#rsxTxt').textContent='체크한 단말 사이 '+g.miss+'건 미선택';
+    btn.querySelector('#rsxGo').onclick=function(){ var x=gap(sel); if(x) setRange(sel,x.first,x.last,true); };
+  }
+  new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(refresh,150); })
+    .observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('change',function(){ if(!busy){ clearTimeout(tmr); tmr=setTimeout(refresh,50); } },true);
 })();
 </script>
 </body>
