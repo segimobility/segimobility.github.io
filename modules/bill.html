@@ -579,8 +579,53 @@ function termInfo(d,dt){
   return {active:true,term:term,year:year,price:price,kind:kind,fromYear:fromYear,termEnd:termEndOf(d,term)};
 }
 function invoiceRows(monthDate){
-  /* 청구 대상: 청구일 <= 기준일 이고 (원계약 기간 내 이거나 계약갱신 설정으로 자동 갱신된 단말) */
-  return S.devices.filter(function(d){ var t=termInfo(d,monthDate); return t&&t.active; });
+  /* 청구 대상: 청구일 <= 기준일 이고 (원계약 기간 내 이거나 계약갱신 설정으로 자동 갱신된 단말) — 청구 제외 단말은 빠짐 */
+  return S.devices.filter(function(d){ var t=termInfo(d,monthDate); return t&&t.active&&!exOf(d,monthDate); });
+}
+/* ---------- 청구 제외 ---------- */
+var EX_CATS=['해지','고장·AS','미장착·장착 대기','중복 청구','무상 제공','기타'];
+function exOf(d,dt){ var a=d.exs; if(!a||!a.length||!dt) return null; for(var i=0;i<a.length;i++){ var e=a[i]; if(e.mode==='once'?e.dt===dt:(dt>=e.dt&&(!e.until||dt<e.until))) return e; } return null; }
+function exRows(dt,pid){ return S.devices.filter(function(d){ var t=termInfo(d,dt); if(!(t&&t.active)) return false; var x=partyOf(d); if(pid&&!(x&&x.id===pid)) return false; return !!exOf(d,dt); }); }
+function exLabel(e){ return e.mode==='once'?e.dt+' 청구월만':e.dt+'부터 계속'+(e.until?' (~'+e.until+' 전까지)':''); }
+function exReason(e){ return e.cat+(e.reason?' · '+e.reason:''); }
+function whoAmI(){ try{ return (HOST&&HOST.user)||''; }catch(_){ return ''; } }
+function paidParties(sns,dt){ var seen={}, out=[]; S.devices.forEach(function(d){ if(sns.indexOf(d.sn)<0) return; var x=partyOf(d); if(!x||seen[x.id]) return; seen[x.id]=1; var r=S.payments[payKey(x,dt)]; if(r&&r.paid) out.push(x.name); }); var ra=S.payments[payKey(ALL_P,dt)]; if(ra&&ra.paid) out.push('통합'); return out; }
+function openExclude(sns,dt,dates,done){
+  var pick=!dt; if(pick) dt=(dates.indexOf(view.invDate)>=0?view.invDate:dates[0]);
+  modal('<h3>청구 제외</h3><p class="muted">선택한 <b>'+sns.length+'대</b>를 청구 대상에서 제외합니다. 제외한 단말은 청구서·청구 금액·월별 현황에서 빠집니다.</p>'+
+   '<div class="form-grid" style="grid-template-columns:110px 1fr;gap:10px 12px;align-items:center">'+
+    '<label>청구 기준일</label><div>'+(pick?sel('exDt',dates.map(function(x){return [x,x];}),dt):'<b class="mono">'+esc(dt)+'</b>')+'</div>'+
+    '<label>제외 기간</label><div style="display:flex;flex-direction:column;gap:6px">'+
+      '<label class="chk-l"><input type="radio" name="exMode" value="once" checked> 이 청구월만 제외 <span class="muted small">(다음 달부터 다시 청구)</span></label>'+
+      '<label class="chk-l"><input type="radio" name="exMode" value="cont"> 이 청구월부터 계속 제외 <span class="muted small">(제외 해제 전까지)</span></label></div>'+
+    '<label>사유 구분</label><div>'+sel('exCat',EX_CATS.map(function(x){return [x,x];}),EX_CATS[0])+'</div>'+
+    '<label>상세 사유</label><div><input id="exWhy" placeholder="예: 12/10 해지 요청, 차량 매각 등" style="width:100%"><div class="small muted" id="exWhyHint">기타를 고르면 상세 사유는 필수입니다.</div></div>'+
+   '</div><div id="exWarn"></div>'+
+   '<div class="modal-actions"><button class="btn" data-close>취소</button><button class="btn danger" id="exOk">청구 제외</button></div>',
+  function(bg,close){
+    function warn(){ var d0=pick?$('#exDt',bg).value:dt, pp=paidParties(sns,d0); $('#exWarn',bg).innerHTML=pp.length?'<div class="alert warn" style="margin-top:10px">'+esc(d0)+' 청구분은 이미 <b>입금완료</b> 처리되어 있습니다 ('+esc(pp.join(', '))+'). 제외하면 청구 금액이 바뀝니다.</div>':''; }
+    if(pick) $('#exDt',bg).onchange=warn; warn();
+    $('#exOk',bg).onclick=function(){
+      var d0=pick?$('#exDt',bg).value:dt, mode=bg.querySelector('[name=exMode]:checked').value, cat=$('#exCat',bg).value, why=String($('#exWhy',bg).value||'').trim();
+      if(cat==='기타'&&!why){ toast('기타 사유는 상세 사유를 입력하세요.','err'); $('#exWhy',bg).focus(); return; }
+      var n=0, skip=0, who=whoAmI(), at=now();
+      S.devices.forEach(function(d){ if(sns.indexOf(d.sn)<0) return; if(exOf(d,d0)){ skip++; return; } (d.exs=d.exs||[]).push({id:uid(),mode:mode,dt:d0,cat:cat,reason:why,by:who,at:at}); n++; });
+      if(n){ log('청구제외','',n+'대 '+(mode==='once'?d0+' 청구월만':d0+'부터 계속')+' 제외 ('+cat+(why?' · '+why:'')+'): '+sns.slice(0,5).join(', ')+(sns.length>5?' 외 '+(sns.length-5)+'건':'')); markDirty(); }
+      close(); toast(n+'대 청구 제외'+(skip?' · 이미 제외된 '+skip+'대는 건너뜀':''),'ok'); if(done) done();
+    };
+  });
+}
+function openUnexclude(sn,dt,done){
+  var d=S.devices.filter(function(x){return x.sn===sn;})[0]; if(!d) return; var e=exOf(d,dt); if(!e) return;
+  var cut=e.mode==='cont'&&dt>e.dt;
+  modal('<h3>청구 제외 해제</h3><p class="muted"><b class="mono">'+esc(d.sn)+'</b> '+esc(d.name||'')+(d.carNo?' · '+esc(d.carNo):'')+'<br>제외: '+esc(exLabel(e))+' / 사유: '+esc(exReason(e))+'</p>'+
+   (cut?'<div style="display:flex;flex-direction:column;gap:6px;margin:8px 0"><label class="chk-l"><input type="radio" name="uxMode" value="from" checked> '+esc(dt)+' 청구월부터 다시 청구 <span class="muted small">(이전 달 제외는 유지)</span></label><label class="chk-l"><input type="radio" name="uxMode" value="all"> 제외 전체 취소 <span class="muted small">('+esc(e.dt)+'부터 모두 다시 청구)</span></label></div>':'<p>다시 청구 대상에 포함합니다.</p>')+
+   '<div class="modal-actions"><button class="btn" data-close>취소</button><button class="btn primary" id="uxOk">제외 해제</button></div>',
+  function(bg,close){ $('#uxOk',bg).onclick=function(){
+    var m=cut?bg.querySelector('[name=uxMode]:checked').value:'all';
+    if(m==='from'){ e.until=dt; } else { d.exs=d.exs.filter(function(x){return x!==e;}); }
+    log('청구제외','',d.sn+' 청구 제외 해제 ('+(m==='from'?dt+'부터 다시 청구':'제외 취소: '+exLabel(e))+')'); markDirty(); close(); toast('청구 제외를 해제했습니다.','ok'); if(done) done();
+  }; });
 }
 function amountOf(rows,dt){ var a=0; rows.forEach(function(d){ var t=termInfo(d,dt); if(t&&t.active) a+=t.price; }); return a; }
 
@@ -638,15 +683,15 @@ function renderList(m){
      sel('fSortDir',[['1','오름차순 ▲'],['-1','내림차순 ▼']],String(view.sortDir))+'</span></div>'+
    '</div></div><div class="sgo"><button class="btn primary" id="fGo">🔍 검색</button><div class="shint">'+(view.qd!=null&&view.qd!==view.q?'<span style="color:#c2680c">조건 변경됨 — [검색]을 누르세요</span>':'')+'</div></div></div>'+
    '<div class="sres"><span>조회 <b>'+list.length+'</b>건</span><span class="grow"></span><button class="btn sm ghost" id="fReset">초기화</button></div>'+
-   '<div class="bulk '+(selCount?'show':'')+'"><b>'+selCount+'건 선택</b> <input type="date" id="bulkDate" value="'+defaultBillDate()+'"> <button class="btn sm primary" id="bulkSet">청구일 지정</button> <button class="btn sm" id="bulkClear">청구 해제</button> <span class="grow"></span><button class="btn sm danger" id="bulkDel">선택 단말 삭제</button> <button class="btn sm ghost" id="bulkNone">선택 해제</button></div>'+
+   '<div class="bulk '+(selCount?'show':'')+'"><b>'+selCount+'건 선택</b> <input type="date" id="bulkDate" value="'+defaultBillDate()+'"> <button class="btn sm primary" id="bulkSet">청구일 지정</button> <button class="btn sm" id="bulkClear">청구 해제</button> <button class="btn sm danger" id="bulkEx">청구 제외</button> <span class="grow"></span><button class="btn sm danger" id="bulkDel">선택 단말 삭제</button> <button class="btn sm ghost" id="bulkNone">선택 해제</button></div>'+
    '<div class="tbl-wrap"><table class="tbl list"><thead><tr><th><input type="checkbox" id="chkAll"></th><th class="num" title="현재 목록 기준 번호">No</th>'+sortHead()+'<th></th></tr></thead><tbody>'+
-   (slice.map(function(d,ix){
+   (LATEST_DT=invDates()[0], slice.map(function(d,ix){
      var p=partyOf(d), e=expireOf(d);
      return '<tr data-sn="'+esc(d.sn)+'" class="'+(view.sel[d.sn]?'sel':'')+'"><td><input type="checkbox" class="chk" '+(view.sel[d.sn]?'checked':'')+'></td><td class="num">'+((view.page-1)*per+ix+1)+'</td><td class="num" style="color:#8a94a6" title="출고단말 원본 파일의 순번">'+d.seq+'</td>'+
       '<td>'+(p?'<span class="pty" style="--c:'+partyColor(p)+'">'+esc(p.name)+'</span> <span class="tag">'+monthsLabel(p.months)+'</span>':'<span class="pty none">미지정</span> <span class="tag">'+esc(monthsLabel(d.months)||'기간 없음')+'</span>')+'</td>'+
       '<td>'+esc(d.name)+'</td><td class="mono">'+esc(d.sn)+'</td><td>'+esc(d.type)+'</td><td>'+esc(d.cust)+'</td><td>'+esc(d.carNo)+'</td><td class="mono">'+esc(d.issue)+'</td>'+
       '<td class="mono">'+esc(d.fw||'-')+'</td><td class="mono">'+esc(d.billDate||'-')+'</td><td class="mono">'+esc(e||'-')+'</td>'+
-      '<td>'+(d.billDate?'<span class="st on">청구</span>':'<span class="st">미청구</span>')+'</td><td class="right"><button class="btn sm ghost rowedit" data-ed="'+esc(d.sn)+'">수정</button></td></tr>';
+      '<td>'+(d.billDate?'<span class="st on">청구</span>':'<span class="st">미청구</span>')+(function(){ var e=exOf(d,LATEST_DT); return e?' <span class="tag warn" title="'+esc(exLabel(e)+' · '+exReason(e))+'">청구제외</span>':''; })()+'</td><td class="right"><button class="btn sm ghost rowedit" data-ed="'+esc(d.sn)+'">수정</button></td></tr>';
    }).join('')||'<tr><td colspan="15" class="empty">조건에 맞는 단말이 없습니다.</td></tr>')+
    '</tbody></table></div>'+
    '<div class="pager"><button class="btn sm" id="pPrev" '+(view.page<=1?'disabled':'')+'>이전</button><span>'+view.page+' / '+pages+'</span><button class="btn sm" id="pNext" '+(view.page>=pages?'disabled':'')+'>다음</button>'+
@@ -704,6 +749,7 @@ function renderList(m){
       log('수정','',keys.length+'건 청구일 '+dt+' 수동 지정'); view.sel={}; markDirty(); renderList(m);
     });
   };
+  $('#bulkEx').onclick=function(){ var keys=Object.keys(view.sel); if(!keys.length) return; openExclude(keys,null,invDates(),function(){ view.sel={}; renderList(m); }); };
   $('#bulkClear').onclick=function(){
     var keys=Object.keys(view.sel);
     confirmBox('청구 해제',keys.length+'건의 청구일·만료일자를 지웁니다. FW 버전은 유지됩니다.','청구 해제',function(){
@@ -1082,6 +1128,7 @@ function hanAmount(n){
   while(n>0){ var part=n%10000, t=''; for(var i=0;i<4;i++){ var d=Math.floor(part/Math.pow(10,i))%10; if(d) t=(d===1&&i>0?'':dg[d])+u[i]+t; } if(t) out=t+big[g]+out; n=Math.floor(n/10000); g++; }
   return out;
 }
+var LATEST_DT='';
 function invDates(){
   var ds=uniq(S.devices.map(function(d){return d.billDate;}));
   var def=defaultBillDate(); if(ds.indexOf(def)<0) ds.push(def);
@@ -1215,6 +1262,43 @@ function payNote(p,dates,calc){
   dates.forEach(function(dt){ var x=calc(p,dt), r=S.payments[payKey(p,dt)]; if(x.total&&!(r&&r.paid)){ unpaid++; amt+=x.total; } });
   return unpaid?'<p class="small muted" style="margin:8px 0 0">미입금 '+unpaid+'건 · 합계 '+won(amt)+'원</p>':'';
 }
+function ivTargetsHTML(c,all,p){
+  var dt=c.dt, key=(all?'all':p.id)+'|'+dt; if(view.ivKey!==key){ view.ivKey=key; view.ivSel={}; }
+  var rows=c.rows, ex=exRows(dt,all?null:p.id), q=view.ivQ||'';
+  var tr=rows.map(function(d,i){ var x=partyOf(d), t=termInfo(d,dt), on=!!view.ivSel[d.sn];
+    return '<tr data-sn="'+esc(d.sn)+'" data-q="'+esc((d.sn+' '+d.carNo+' '+d.cust+' '+d.name).toLowerCase())+'" class="'+(on?'sel':'')+'"><td><input type="checkbox" class="ivc" '+(on?'checked':'')+'></td><td class="num">'+(i+1)+'</td>'+
+     '<td>'+(x?'<span class="pty" style="--c:'+partyColor(x)+'">'+esc(x.name)+'</span>':'')+'</td><td>'+esc(d.name)+'</td><td class="mono">'+esc(d.sn)+'</td><td>'+esc(d.carNo)+'</td><td>'+esc(d.cust)+'</td><td class="mono">'+esc(d.billDate)+'</td>'+
+     '<td>'+(d.billDate===dt?'<span class="new">신규</span>':t.kind==='renew'?'갱신':t.kind==='year'?t.year+'년차':'기존')+'</td><td class="num">'+won(t.price)+'</td></tr>'; }).join('');
+  var er=ex.map(function(d,i){ var x=partyOf(d), e=exOf(d,dt);
+    return '<tr><td class="num">'+(i+1)+'</td><td>'+(x?'<span class="pty" style="--c:'+partyColor(x)+'">'+esc(x.name)+'</span>':'')+'</td><td>'+esc(d.name)+'</td><td class="mono">'+esc(d.sn)+'</td><td>'+esc(d.carNo)+'</td>'+
+     '<td><span class="tag '+(e.mode==='once'?'':'warn')+'">'+esc(exLabel(e))+'</span></td><td><b>'+esc(e.cat)+'</b>'+(e.reason?' <span class="muted">· '+esc(e.reason)+'</span>':'')+'</td><td class="small">'+esc(e.by||'-')+'</td><td class="mono small">'+esc(e.at||'')+'</td>'+
+     '<td class="right"><button class="btn sm" data-unex="'+esc(d.sn)+'">제외 해제</button></td></tr>'; }).join('');
+  var nSel=Object.keys(view.ivSel).length;
+  return '<section class="card" id="ivBox"><div class="card-h"><h2>청구 대상 단말 <span class="muted">'+esc(dt)+' · '+rows.length+'대'+(ex.length?' · 제외 '+ex.length+'대':'')+'</span></h2>'+
+   '<div class="row gap"><input id="ivQ" placeholder="S/N·차량번호·고객사·단말기명 검색" value="'+esc(q)+'" style="width:260px"><button class="btn sm" id="ivFold">'+(view.ivFold?'목록 펼치기':'목록 접기')+'</button></div></div>'+
+   '<p class="muted small" style="margin:0 0 8px">청구하지 않을 단말을 체크하고 <b>청구 제외</b>를 누르세요. Shift+클릭으로 범위를 한 번에 선택할 수 있습니다. 제외 내역은 화면과 내역 엑셀에만 표시되고 청구서에는 나오지 않습니다.</p>'+
+   '<div id="ivBody" style="'+(view.ivFold?'display:none':'')+'">'+
+   '<div class="bulk '+(nSel?'show':'')+'" id="ivBulk"><b id="ivCnt">'+nSel+'건 선택</b> <button class="btn sm danger" id="ivEx">청구 제외</button> <span class="grow"></span><button class="btn sm ghost" id="ivNone">선택 해제</button></div>'+
+   '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="tbl list"><thead><tr><th><input type="checkbox" id="ivAll"></th><th class="num">No</th><th>청구처</th><th>단말기명</th><th>Serial_Number</th><th>차량번호</th><th>고객사</th><th>청구일</th><th>구분</th><th class="num">단가</th></tr></thead><tbody>'+
+    (tr||'<tr><td colspan="10" class="empty">청구 대상 단말이 없습니다.</td></tr>')+'</tbody></table></div>'+
+   '<div class="sec-h"><h3 class="sec">청구 제외 <span class="muted">'+ex.length+'대</span></h3></div>'+
+   (ex.length?'<div class="tbl-wrap" style="max-height:320px;overflow:auto"><table class="tbl"><thead><tr><th class="num">No</th><th>청구처</th><th>단말기명</th><th>Serial_Number</th><th>차량번호</th><th>제외 기간</th><th>사유</th><th>처리자</th><th>처리일시</th><th></th></tr></thead><tbody>'+er+'</tbody></table></div>'
+     :'<p class="muted small" style="margin:0">이 청구월에 제외된 단말이 없습니다.</p>')+
+   '</div></section>';
+}
+function bindIvTargets(m,c,all,p){
+  var box=$('#ivBox',m); if(!box) return;
+  function upd(){ var n=Object.keys(view.ivSel).length; $('#ivCnt',box).textContent=n+'건 선택'; $('#ivBulk',box).classList.toggle('show',n>0);
+    var vis=$$('.ivc',box).filter(function(x){return x.closest('tr').style.display!=='none';}); $('#ivAll',box).checked=vis.length>0&&vis.every(function(x){return x.checked;}); }
+  $$('.ivc',box).forEach(function(cb){ cb.onchange=function(){ var sn=cb.closest('tr').dataset.sn; if(cb.checked) view.ivSel[sn]=1; else delete view.ivSel[sn]; cb.closest('tr').classList.toggle('sel',cb.checked); upd(); }; });
+  $('#ivAll',box).onchange=function(e){ $$('.ivc',box).forEach(function(cb){ if(cb.closest('tr').style.display==='none') return; var sn=cb.closest('tr').dataset.sn; cb.checked=e.target.checked; cb.closest('tr').classList.toggle('sel',cb.checked); if(cb.checked) view.ivSel[sn]=1; else delete view.ivSel[sn]; }); upd(); };
+  function filt(){ var q=String(view.ivQ||'').trim().toLowerCase(); $$('tbody tr[data-q]',box).forEach(function(r){ r.style.display=!q||r.dataset.q.indexOf(q)>=0?'':'none'; }); upd(); }
+  $('#ivQ',box).oninput=function(e){ view.ivQ=e.target.value; filt(); }; filt();
+  $('#ivFold',box).onclick=function(){ view.ivFold=!view.ivFold; $('#ivBody',box).style.display=view.ivFold?'none':''; this.textContent=view.ivFold?'목록 펼치기':'목록 접기'; };
+  $('#ivNone',box).onclick=function(){ view.ivSel={}; $$('.ivc',box).forEach(function(cb){cb.checked=false; cb.closest('tr').classList.remove('sel');}); upd(); };
+  $('#ivEx',box).onclick=function(){ var sns=Object.keys(view.ivSel); if(!sns.length) return; openExclude(sns,c.dt,null,function(){ view.ivSel={}; renderInv(m); }); };
+  $$('[data-unex]',box).forEach(function(bt){ bt.onclick=function(){ openUnexclude(bt.dataset.unex,c.dt,function(){ renderInv(m); }); }; });
+}
 function renderInv(m){
   var ps=S.settings.parties;
   if(!ps.length){ m.innerHTML='<section class="card"><p class="empty">등록된 청구처가 없습니다. <b>청구처 관리</b>에서 먼저 등록하세요.</p></section>'; return; }
@@ -1255,6 +1339,7 @@ function renderInv(m){
    (all?ps.filter(function(x){return !x.price;}).map(function(x){return '<div class="alert warn">'+esc(x.name)+'의 단가가 0원입니다. <b>청구처 관리</b>에서 단가를 입력하세요.</div>';}).join(''):'')+
    '<div class="sec-h"><h3 class="sec">월별 청구 내역 · '+(all?'통합':esc(p.name))+'</h3><button class="btn sm primary" id="manualBill">+ 수기 청구 등록</button></div>'+
    '<div class="tbl-wrap"><table class="tbl hist"><thead><tr>'+head+'</tr></thead><tbody>'+hist+'</tbody></table></div>'+payNote(p,dates,calc)+'</section>'+
+  ivTargetsHTML(c,all,p)+
   '<section class="card"><div class="card-h"><h2>'+(all?'통합 청구서':'청구서')+' <span class="muted">'+esc(c.no)+' · '+esc(all?(rc.name||'통합'):p.name)+' · '+esc(c.month)+(sup?' · 공급자 '+esc(sup.name):'')+'</span></h2><div class="row gap wrap">'+
    '<button class="btn primary" id="invPdf">PDF 저장</button><button class="btn" id="invHtml" title="브라우저에서 열어 바로 인쇄할 수 있는 파일">인쇄용 HTML 저장</button><button class="btn" id="invXls">내역 엑셀</button>'+
    (artifactCap?'':'<button class="btn" id="invPrint">인쇄</button>')+'</div></div>'+
@@ -1272,6 +1357,7 @@ function renderInv(m){
     else { delete S.payments[k]; log('입금',nm,dt+' 청구분 입금완료 해제'); }
     markDirty(); renderInv(m);
   }; });
+  bindIvTargets(m,c,all,p);
   $$('[data-payd]',m).forEach(function(i){ i.onchange=function(){ var r=S.payments[i.dataset.payd]; if(r&&i.value){ r.date=i.value; log('입금',all?'통합':p.name,i.dataset.payd.split('|')[1]+' 청구분 입금일 '+i.value); markDirty(); } }; });
   $$('[data-idt]',m).forEach(function(b){ b.onclick=function(){ view.invDate=b.dataset.idt; renderInv(m); var d=$('#invDoc'); if(d) d.scrollIntoView({behavior:'smooth',block:'start'}); }; });
   var fname=(all?'통합청구서_'+(rc.name||'통합'):'청구서_'+p.name)+'_'+c.dt.replace(/-/g,'');
@@ -1323,6 +1409,7 @@ function exportPartyInvoice(c,name){
   sum.push(['합계','',c.rows.length,'',c.supply,c.vat]); sum.push(['청구금액','','','','',c.total]);
   XLSX.utils.book_append_sheet(wb,sheetOf(sum,[24,14,10,10,14,12]),'청구서');
   XLSX.utils.book_append_sheet(wb,sheetOf([['구분'].concat(EXP_HEAD)].concat(c.rows.map(function(d){ var r=devRow(d), t=termInfo(d,c.dt); r[3]=t.price; r[18]=t.termEnd||r[18]; return [d.billDate===c.dt?'신규':t.kind==='renew'?'갱신':t.kind==='year'?t.year+'년차':'기존'].concat(r);})),[6].concat(EXP_W)),'상세 내역');
+  var exl=exRows(c.dt,c.combined?null:c.p.id); if(exl.length) XLSX.utils.book_append_sheet(wb,sheetOf([['청구처','단말기명','Serial_Number','차량번호','고객사','제외 기간','사유 구분','상세 사유','처리자','처리일시']].concat(exl.map(function(d){ var e=exOf(d,c.dt), x=partyOf(d); return [x?x.name:'',d.name,d.sn,d.carNo,d.cust,exLabel(e),e.cat,e.reason||'',e.by||'',e.at||'']; })),[14,14,18,12,16,22,14,28,22,18]),'청구 제외');
   saveFile(name,xlsxBytes(wb));
 }
 
@@ -1710,7 +1797,7 @@ window.addEventListener('beforeunload',function(e){ if(HOST&&hostT){ hostPush();
 <script>
 /* ===== 체크박스 범위 선택 (Shift+클릭 / [⇕ 사이 선택] 버튼) — 현재 페이지 기준 ===== */
 (function(){
-  var SELS=[".chk", "[data-mb]"];
+  var SELS=[".chk", "[data-mb]", ".ivc"];
   var anchor=null, active=null, busy=false, tmr=null;
   function selOf(el){ for(var i=0;i<SELS.length;i++){ if(el.matches&&el.matches(SELS[i])) return SELS[i]; } return null; }
   function boxes(sel){ return [].slice.call(document.querySelectorAll(sel)).filter(function(b){ return b.offsetParent!==null; }); }

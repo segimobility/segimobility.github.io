@@ -335,6 +335,7 @@ window.__AST_HOST = {
 };
 window.__BILL_HOST = {
   get state() { return D.bill && D.bill.state; }, get tab() { return V.bt || 'list'; },
+  get user() { return ME ? ME.name + ' (' + ME.id + ')' : ''; },
   changed(st) { changed('bill', st); },
   tabShown(t) { if (V.bt !== t) { V.bt = t; saveView(); if (V.mod === 'bill' && !V.page) renderNav(); } },
   takeGuide() { const g = BILL_GUIDE; BILL_GUIDE = false; return g; },
